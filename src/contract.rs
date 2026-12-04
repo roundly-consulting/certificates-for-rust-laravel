@@ -132,7 +132,7 @@ pub trait CertificatesApi: Send + Sync {
     fn driver(&self, name: Option<&str>) -> Result<Arc<dyn CertificateProvider>, CertificatesError>;
 
     /// A handle for the certificate of `domains` (the first is the primary), bound to this API.
-    /// [`domain`](Self::domain) and [`domains`](Self::domains) build one.
+    /// `domain` and `domains` on `dyn CertificatesApi` build one.
     fn handle(&self, domains: Vec<String>) -> CertificateHandle;
 
     /// Registers a custom driver.

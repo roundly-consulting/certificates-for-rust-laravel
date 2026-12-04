@@ -4728,6 +4728,14 @@ name = "coupons-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
+name = "credits-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "http-client-rate-limits-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
 name = "jwt-for-rust-laravel"
 version = "0.1.0"
 

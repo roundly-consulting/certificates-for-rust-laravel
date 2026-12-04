@@ -20,38 +20,52 @@
 
 # Certificates for Rust Laravel
 
-Certificates for Laravel Rust.
+Issue, track, renew and monitor TLS certificates from a Laravel Rust app: Kubernetes
+cert-manager, a pure-Rust ACME v2 client for Let's Encrypt and a filesystem store, behind one
+registry table with lifecycle events, renewal sweeps and expiry alerts.
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.2.
+Requires Rust 1.99 and Laravel Rust 0.2. Enable your database driver (`sqlite`, `postgres` or
+`mysql`):
 
 ```bash
-cargo add certificates-for-rust-laravel
+cargo add certificates-for-rust-laravel --features postgres
 ```
 
 ## Usage
 
-Register the provider, then use the package through its helper:
+Register the provider next to alerts, then request a certificate (one SAN certificate for both
+hosts) and attach it to its owner. On the default `kubernetes` driver cert-manager issues it in
+the background:
 
 ```rust
-use certificates_for_rust_laravel::{CertificatesServiceProvider, certificates};
+use alerts_for_rust_laravel::AlertsServiceProvider;
+use certificates_for_rust_laravel::{CertificateStatus, CertificatesServiceProvider, HasCertificates, certificates};
 
-Application::configure().with_providers(|providers| {
-    providers.add(CertificatesServiceProvider);
-});
+providers.add(AlertsServiceProvider::new().owner::<Team>());
+providers.add(CertificatesServiceProvider::new());
 
-// Anywhere in a request, job or command:
-let greeting = certificates().await?.greet("Ada").await?;   // "Hello, Ada!", or "Ahoj, Ada!" in sk
+impl HasCertificates for Team {}
+
+let certificate = certificates().await?
+    .domain("shop.example.com")
+    .also_for(["www.shop.example.com"])
+    .owner(team.certificate_owner())
+    .issue().await?;
+
+certificate.status;                    // Requested (acme, filesystem: Issued)
 ```
 
-Tests swap in the fake:
+Schedule `certificates:sync` (Requested → Issued) and `certificates:renew`, then read and manage
+the registry:
 
 ```rust
-let fake = Arc::new(CertificatesFake::default());
-app.swap_as(fake.clone() as Arc<dyn CertificatesApi>);
-// … run the code under test …
-fake.assert_greeted("Ada");
+let api = certificates().await?;
+api.status("shop.example.com", None).await?;                   // Some(CertificateStatus::Issued)
+api.find("shop.example.com", None).await?.and_then(|c| c.days_until_expiry()); // Some(90)
+api.expiring(Some(14), None).await?;                           // Vec<Certificate>, soonest first
+api.revoke("shop.example.com".into(), Some("key compromise".into())).await?;
 ```
 
 <!-- roundly-docs:start -->

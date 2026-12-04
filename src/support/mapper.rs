@@ -50,7 +50,8 @@ pub fn parse(pem: &str) -> Result<ParsedCertificate, CertificatesError> {
 
 /// The leaf of a PEM bundle as the ACME store keeps it: the first block and a newline, or the
 /// input as it is when it holds no block.
-pub(crate) fn leaf(pem: &str) -> String {
+#[must_use]
+pub fn leaf(pem: &str) -> String {
     certificate_blocks(pem)
         .first()
         .map_or_else(|| pem.to_owned(), |block| format!("{block}\n"))
@@ -58,7 +59,8 @@ pub(crate) fn leaf(pem: &str) -> String {
 
 /// The chain of a PEM bundle: every block after the first, newline-joined and terminated, or
 /// `None` without a second block.
-pub(crate) fn chain(pem: &str) -> Option<String> {
+#[must_use]
+pub fn chain(pem: &str) -> Option<String> {
     let blocks = certificate_blocks(pem);
     (blocks.len() > 1).then(|| format!("{}\n", blocks[1..].join("\n")))
 }

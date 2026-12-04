@@ -1,0 +1,101 @@
+//! Boot checks: the provider wires its pieces, and invalid settings stop the application.
+
+mod common;
+
+use alerts_for_rust_laravel::health;
+use certificates_for_rust_laravel::support::tls::TlsVerification;
+use certificates_for_rust_laravel::{CertificateExpiryCheck, CertificatesConfig, CertificatesServiceProvider};
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn the_test_application_boots() {
+    common::configure()
+        .create()
+        .boot()
+        .await
+        .unwrap_or_else(|error| panic!("{error}"));
+}
+
+#[test]
+fn an_invalid_setting_stops_the_boot() {
+    for (key, value) in [
+        ("CERTIFICATES_KEY_TYPE", "uuid"),
+        ("CERTIFICATES_KEY_TYPE", "nope"),
+        ("CERTIFICATES_TABLE", "tls"),
+        ("CERTIFICATES_ACME_KEY_TYPE", "DSA"),
+        ("CERTIFICATES_ALERTS_NOTIFIABLE", "App\\Models\\Team"),
+        ("CERTIFICATES_ALERTS_CHANNELS", " , "),
+        ("CERTIFICATES_RENEW_THRESHOLD_DAYS", "0"),
+        ("CERTIFICATES_FS_SELF_SIGNED", "maybe"),
+    ] {
+        let booted = std::panic::catch_unwind(|| {
+            let app = common::configure().with_env(key, value).create();
+            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build();
+            runtime.map(|runtime| runtime.block_on(app.boot()))
+        });
+        let failed = !matches!(booted, Ok(Ok(Ok(()))));
+        assert!(failed, "{key}={value} booted");
+    }
+}
+
+#[laravel::test(app = common::create)]
+async fn the_expiry_check_is_registered(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let keys: Vec<String> = health().await?.all().iter().map(|check| check.key()).collect();
+    assert!(keys.contains(&CertificateExpiryCheck::KEY.to_owned()), "{keys:?}");
+    Ok(())
+}
+
+fn configured() -> Application {
+    common::configure()
+        .with_envs([
+            ("CERTIFICATES_ALERTS_NOTIFIABLE", "team:7".to_owned()),
+            ("CERTIFICATES_ALERTS_CHANNELS", "mail, slack ,".to_owned()),
+            ("CERTIFICATES_DB_CONNECTION", String::new()),
+            ("CERTIFICATES_K8S_CA_PATH", "/etc/ca.pem".to_owned()),
+        ])
+        .create()
+}
+
+#[allow(clippy::unused_async)] // The test harness wants an async fn.
+#[laravel::test(app = configured)]
+async fn settings_read_as_in_the_php_twin(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let config = CertificatesConfig::current();
+    assert_eq!(config.alerts_channels(), ["mail", "slack"]);
+    assert_eq!(
+        config.alerts_notifiable(),
+        Some(package_toolkit_for_rust_laravel::reference::ModelRef::new("team", 7))
+    );
+    assert!(config.connection().is_none());
+    assert_eq!(config.default_driver(), "array");
+    assert_eq!(config.k8s_ca_path, TlsVerification::Bundle("/etc/ca.pem".to_owned()));
+    assert!(format!("{config:?}").contains("CertificatesConfig"));
+    Ok(())
+}
+
+#[test]
+fn tls_settings_parse_as_php_booleans() {
+    for (value, expected) in [
+        ("", TlsVerification::System),
+        (" TRUE ", TlsVerification::System),
+        ("yes", TlsVerification::System),
+        ("off", TlsVerification::Disabled),
+        ("0", TlsVerification::Disabled),
+        ("/ca.pem", TlsVerification::Bundle("/ca.pem".to_owned())),
+    ] {
+        assert_eq!(TlsVerification::parse(value), expected, "{value:?}");
+        assert_eq!(value.parse::<TlsVerification>().ok(), Some(expected.clone()));
+        assert_eq!(TlsVerification::from(value), expected);
+    }
+    assert!(!TlsVerification::Disabled.verifies());
+    assert_eq!(TlsVerification::System.to_string(), "true");
+    assert_eq!(TlsVerification::Disabled.to_string(), "false");
+    assert_eq!(TlsVerification::Bundle("x".to_owned()).to_string(), "x");
+}
+
+#[test]
+fn the_provider_lists_its_extensions() {
+    let provider = CertificatesServiceProvider::new();
+    assert!(format!("{provider:?}").contains("CertificatesServiceProvider"));
+}
