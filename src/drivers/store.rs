@@ -129,10 +129,12 @@ impl CertificateStore for FilesystemCertificateStore {
 
     async fn names(&self) -> Result<Vec<String>, CertificatesError> {
         let disk = self.disk()?;
-        if !disk.directory_exists(&self.path).await? {
+        // As `base` does: Laravel's disks read `/certs/` as `certs`, Laravel Rust's refuse it.
+        let path = self.path.trim_matches('/');
+        if !disk.directory_exists(path).await? {
             return Ok(Vec::new());
         }
-        let directories: Vec<String> = disk.directories(&self.path).try_collect().await?;
+        let directories: Vec<String> = disk.directories(path).try_collect().await?;
         Ok(directories
             .iter()
             .map(|directory| directory.rsplit('/').next().unwrap_or(directory).to_owned())
