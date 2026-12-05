@@ -1,10 +1,13 @@
 //! The filesystem driver: registers PEM material from a storage disk, optionally self-signing.
 
+use std::fmt;
+use std::sync::Arc;
+
 use package_toolkit_for_rust_laravel::async_trait;
 
 use crate::acme::Csr;
 use crate::data::{CertificateStatusReport, RemoteCertificate, StoredCertificate};
-use crate::drivers::{CertificateProvider, CertificateStore, FilesystemCertificateStore};
+use crate::drivers::{CertificateProvider, CertificateStore};
 use crate::enums::CertificateStatus;
 use crate::error::CertificatesError;
 use crate::support::mapper;
@@ -12,19 +15,30 @@ use crate::support::mapper;
 /// Reads and writes material on a storage disk (the PHP twin's `LocalFilesystemProvider`). It is
 /// not a CA: without self-signing, issuing a name with no stored PEM fails. With it, every issue
 /// and renewal mints fresh self-signed material, but never over a CA-issued PEM.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct LocalFilesystemProvider {
-    store: FilesystemCertificateStore,
+    store: Arc<dyn CertificateStore>,
     self_signed: bool,
     self_signed_days: i64,
 }
 
+impl fmt::Debug for LocalFilesystemProvider {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("LocalFilesystemProvider")
+            .field("self_signed", &self.self_signed)
+            .field("self_signed_days", &self.self_signed_days)
+            .finish_non_exhaustive()
+    }
+}
+
 impl LocalFilesystemProvider {
-    /// The driver over `store`.
+    /// The driver over `store`: a [`FilesystemCertificateStore`](crate::drivers::FilesystemCertificateStore),
+    /// or any [`CertificateStore`] of the host's (a vault, a database), as PHP takes the contract.
     #[must_use]
-    pub fn new(store: FilesystemCertificateStore, self_signed: bool, self_signed_days: i64) -> Self {
+    pub fn new(store: impl CertificateStore, self_signed: bool, self_signed_days: i64) -> Self {
         Self {
-            store,
+            store: Arc::new(store),
             self_signed,
             self_signed_days,
         }
@@ -32,7 +46,7 @@ impl LocalFilesystemProvider {
 }
 
 /// Every name in `store` as a remote certificate: its CN, else its first SAN.
-pub(crate) async fn listed(store: &impl CertificateStore) -> Result<Vec<RemoteCertificate>, CertificatesError> {
+pub(crate) async fn listed(store: &dyn CertificateStore) -> Result<Vec<RemoteCertificate>, CertificatesError> {
     let mut remote = Vec::new();
     for name in store.names().await? {
         let Some(material) = store.get(&name).await? else {
@@ -51,7 +65,7 @@ pub(crate) async fn listed(store: &impl CertificateStore) -> Result<Vec<RemoteCe
 
 /// The report of the material under `name`: pending without one.
 pub(crate) async fn reported(
-    store: &impl CertificateStore,
+    store: &dyn CertificateStore,
     name: &str,
 ) -> Result<Option<CertificateStatusReport>, CertificatesError> {
     let Some(material) = store.get(name).await? else {
@@ -75,7 +89,7 @@ pub(crate) async fn reported(
 #[async_trait]
 impl CertificateProvider for LocalFilesystemProvider {
     async fn get(&self) -> Result<Vec<RemoteCertificate>, CertificatesError> {
-        listed(&self.store).await
+        listed(&*self.store).await
     }
 
     async fn exists(&self, name: &str, _domain: &str) -> Result<bool, CertificatesError> {
@@ -111,6 +125,6 @@ impl CertificateProvider for LocalFilesystemProvider {
     }
 
     async fn status(&self, name: &str, _domain: &str) -> Result<Option<CertificateStatusReport>, CertificatesError> {
-        reported(&self.store, name).await
+        reported(&*self.store, name).await
     }
 }

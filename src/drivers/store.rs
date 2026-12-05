@@ -22,6 +22,30 @@ pub trait CertificateStore: Send + Sync + 'static {
     async fn names(&self) -> Result<Vec<String>, CertificatesError>;
 }
 
+/// A shared store (`Arc<dyn CertificateStore>` included) is a store.
+#[async_trait]
+impl<T: CertificateStore + ?Sized> CertificateStore for std::sync::Arc<T> {
+    async fn put(&self, name: &str, material: &StoredCertificate) -> Result<(), CertificatesError> {
+        (**self).put(name, material).await
+    }
+
+    async fn get(&self, name: &str) -> Result<Option<StoredCertificate>, CertificatesError> {
+        (**self).get(name).await
+    }
+
+    async fn exists(&self, name: &str) -> Result<bool, CertificatesError> {
+        (**self).exists(name).await
+    }
+
+    async fn delete(&self, name: &str) -> Result<(), CertificatesError> {
+        (**self).delete(name).await
+    }
+
+    async fn names(&self) -> Result<Vec<String>, CertificatesError> {
+        (**self).names().await
+    }
+}
+
 /// Material on a storage disk: `{path}/{name}/certificate.pem`, `private.key` and `chain.pem`
 /// (the PHP twin's `FilesystemCertificateStore`). Writes go to temporary files first, so a
 /// failure leaves the stored certificate as it was.
@@ -46,7 +70,7 @@ impl FilesystemCertificateStore {
     }
 
     fn base(&self, name: &str) -> String {
-        format!("{}/{name}", self.path.trim_matches('/'))
+        crate::support::join_path(&self.path, name)
     }
 }
 

@@ -6,29 +6,41 @@ use package_toolkit_for_rust_laravel::async_trait;
 
 use crate::acme::{AcmeClient, ChallengeSolver, Csr};
 use crate::data::{AcmeChallenge, CertificateStatusReport, RemoteCertificate, StoredCertificate};
-use crate::drivers::{CertificateProvider, CertificateStore, FilesystemCertificateStore};
+use crate::drivers::{CertificateProvider, CertificateStore};
 use crate::error::CertificatesError;
 use crate::support::mapper;
 
 /// Orders, validates, finalizes and stores certificates (the PHP twin's `AcmeProvider`).
-#[derive(Debug)]
 pub struct AcmeProvider {
     client: AcmeClient,
     csr: Csr,
-    store: FilesystemCertificateStore,
+    store: Arc<dyn CertificateStore>,
     solver: Arc<dyn ChallengeSolver>,
     poll_attempts: i64,
     poll_seconds: i64,
 }
 
+impl std::fmt::Debug for AcmeProvider {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("AcmeProvider")
+            .field("client", &self.client)
+            .field("poll_attempts", &self.poll_attempts)
+            .field("poll_seconds", &self.poll_seconds)
+            .finish_non_exhaustive()
+    }
+}
+
 impl AcmeProvider {
-    /// The driver over `client`, storing material in `store` and answering challenges with
-    /// `solver`; validation is polled `poll_attempts` times, `poll_seconds` apart.
+    /// The driver over `client`, storing material in `store` (a
+    /// [`FilesystemCertificateStore`](crate::drivers::FilesystemCertificateStore) or any
+    /// [`CertificateStore`] of the host's) and answering challenges with `solver`; validation is
+    /// polled `poll_attempts` times, `poll_seconds` apart.
     #[must_use]
     pub fn new(
         client: AcmeClient,
         csr: Csr,
-        store: FilesystemCertificateStore,
+        store: impl CertificateStore,
         solver: Arc<dyn ChallengeSolver>,
         poll_attempts: i64,
         poll_seconds: i64,
@@ -36,7 +48,7 @@ impl AcmeProvider {
         Self {
             client,
             csr,
-            store,
+            store: Arc::new(store),
             solver,
             poll_attempts,
             poll_seconds,
@@ -66,7 +78,7 @@ impl AcmeProvider {
 #[async_trait]
 impl CertificateProvider for AcmeProvider {
     async fn get(&self) -> Result<Vec<RemoteCertificate>, CertificatesError> {
-        crate::drivers::filesystem_listed(&self.store).await
+        crate::drivers::filesystem_listed(&*self.store).await
     }
 
     async fn exists(&self, name: &str, _domain: &str) -> Result<bool, CertificatesError> {
@@ -125,6 +137,6 @@ impl CertificateProvider for AcmeProvider {
     }
 
     async fn status(&self, name: &str, _domain: &str) -> Result<Option<CertificateStatusReport>, CertificatesError> {
-        crate::drivers::filesystem_reported(&self.store, name).await
+        crate::drivers::filesystem_reported(&*self.store, name).await
     }
 }
