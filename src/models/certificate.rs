@@ -60,10 +60,19 @@ pub struct Certificate {
     pub domains: Option<Json<Vec<String>>>,
 }
 
-/// `days` days after `at` (24-hour days, as Carbon's `addDays` in UTC).
+/// `days` days after `at` (24-hour days, as Carbon's `addDays` in UTC), clamped to the
+/// timestamp range: any `i64` (an operator's `--threshold=1e300`, a monitor's meta) is an answer,
+/// never a panic.
 pub(crate) fn days_after(at: Timestamp, days: i64) -> Timestamp {
-    at.checked_add(SignedDuration::from_hours(days.saturating_mul(24)))
-        .unwrap_or(Timestamp::MAX)
+    let clamped = if days < 0 { Timestamp::MIN } else { Timestamp::MAX };
+    days.checked_mul(86_400)
+        .and_then(|seconds| at.checked_add(SignedDuration::from_secs(seconds)).ok())
+        .unwrap_or(clamped)
+}
+
+/// `days` days before `at`, clamped like [`days_after`] (`i64::MIN` days included).
+pub(crate) fn days_before(at: Timestamp, days: i64) -> Timestamp {
+    days.checked_neg().map_or(Timestamp::MAX, |back| days_after(at, back))
 }
 
 /// `seconds` seconds before `at`.
