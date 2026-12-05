@@ -73,8 +73,7 @@ pub(crate) async fn fail(certificate: &mut Certificate, error: &CertificatesErro
 /// The connection `certificate` was read from: its own, else the current default (which a
 /// connection-bound API scopes), so a check or job reads the same registry.
 pub(crate) fn connection_of(certificate: &Certificate) -> Option<String> {
-    laravel::model::Model::__connection(certificate)
-        .name()
+    package_toolkit_for_rust_laravel::database::read_connection(certificate)
         .map_or_else(|| laravel::db::manager().default_connection_name(), str::to_owned)
         .into()
 }

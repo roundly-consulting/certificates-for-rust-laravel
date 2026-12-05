@@ -152,14 +152,6 @@ async fn claim(certificate: &mut Certificate) -> Result<(), CertificatesError> {
 }
 
 /// A registry query on the connection `certificate` was read from, where `update!` on it writes.
-/// Laravel Rust keeps that name on the model's (doc-hidden) connection marker; there is no other
-/// accessor for it.
 fn on_read_connection(certificate: &Certificate) -> laravel::db::Builder<Certificate> {
-    use laravel::model::Model as _;
-
-    let query = Certificate::query();
-    match certificate.__connection().name() {
-        Some(name) => query.connection(name),
-        None => query,
-    }
+    package_toolkit_for_rust_laravel::database::query_on_read_connection(certificate)
 }
