@@ -223,10 +223,11 @@ async fn acme_requests_sign_as_in_the_php_twin(app: Application) -> laravel::Res
     let disk = storage::fake("local")?;
     disk.put("acme/account.pem", ec_pem).await?;
     let account = AcmeAccount::new("local", "acme/account.pem", "ec", false);
+    let key = account.load().await?;
     for (index, case) in golden["kids"].as_array().into_iter().flatten().enumerate() {
         let directory = case["directory"].as_str().unwrap_or_default();
         account
-            .set_kid(directory, &format!("https://acme.test/acct/{}", index + 1))
+            .set_kid(directory, &format!("https://acme.test/acct/{}", index + 1), &key)
             .await?;
         let path = account.kid_path(directory);
         assert_eq!(path, case["path"]);

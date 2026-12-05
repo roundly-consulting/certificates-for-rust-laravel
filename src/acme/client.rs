@@ -107,20 +107,21 @@ impl AcmeClient {
         http::send(request, url).await
     }
 
-    /// The directory (fetched once).
+    /// The directory (fetched once it reads as one).
     ///
     /// # Errors
     ///
-    /// [`AcmeFailure::DirectoryUnavailable`].
+    /// [`AcmeFailure::DirectoryUnavailable`], also for a 2xx reply that isn't a directory (a
+    /// captive portal's HTML): that is never cached, so the next call asks again.
     pub async fn directory(&self) -> Result<Value, CertificatesError> {
         if let Some(Some(directory)) = self.session(|session| session.directory.clone()) {
             return Ok(directory);
         }
         let reply = self.plain("GET", &self.directory_url).await?;
-        if reply.failed() {
+        let directory = reply.json();
+        if reply.failed() || !directory.get("newNonce").is_some_and(Value::is_string) {
             return Err(AcmeFailure::DirectoryUnavailable(self.directory_url.clone()).into());
         }
-        let directory = reply.json();
         self.session(|session| session.directory = Some(directory.clone()));
         Ok(directory)
     }
@@ -132,7 +133,8 @@ impl AcmeClient {
         }
     }
 
-    /// A fresh replay nonce.
+    /// A fresh replay nonce, for the caller alone: it is not kept for another request, which
+    /// could otherwise spend it at the same time (one of the two then fails `badNonce`).
     ///
     /// # Errors
     ///
@@ -143,7 +145,6 @@ impl AcmeClient {
         if nonce.is_empty() {
             return Err(AcmeFailure::NonceUnavailable.into());
         }
-        self.session(|session| session.nonce = Some(nonce.clone()));
         Ok(nonce)
     }
 
@@ -164,6 +165,8 @@ impl AcmeClient {
                 .filter(|contact| !contact.is_empty())
                 .map(|contact| vec![format!("mailto:{contact}")]),
         });
+        // The key the request is signed with: the kid gets bound to it.
+        let key = self.account.load().await?;
         let reply = self.signed(&self.endpoint("newAccount").await?, &payload, true).await?;
         if reply.failed() {
             return Err(AcmeFailure::AccountFailed(reply.text()).into());
@@ -172,7 +175,7 @@ impl AcmeClient {
         if kid.is_empty() {
             return Err(AcmeFailure::AccountFailed("the server did not return an account URL".to_owned()).into());
         }
-        self.account.set_kid(&self.directory_url, &kid).await?;
+        self.account.set_kid(&self.directory_url, &kid, &key).await?;
         Ok(kid)
     }
 

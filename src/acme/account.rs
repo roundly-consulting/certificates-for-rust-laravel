@@ -29,6 +29,9 @@ pub struct AcmeAccount {
     key_type: String,
     auto_register: bool,
     loaded: Mutex<Loaded>,
+    /// Held while the key is read or generated: one shared account, so two first issuances
+    /// must not each generate (and store) a key of their own.
+    keying: tokio::sync::Mutex<()>,
 }
 
 impl AcmeAccount {
@@ -41,6 +44,7 @@ impl AcmeAccount {
             key_type: key_type.to_owned(),
             auto_register,
             loaded: Mutex::new(Loaded::default()),
+            keying: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -64,6 +68,11 @@ impl AcmeAccount {
     ///
     /// When generation or storage fails.
     pub async fn generate(&self) -> Result<AccountKey, CertificatesError> {
+        let _keying = self.keying.lock().await;
+        self.generate_now().await
+    }
+
+    async fn generate_now(&self) -> Result<AccountKey, CertificatesError> {
         let key_type = self.key_type.clone();
         let key = tokio::task::spawn_blocking(move || match key_type.as_str() {
             "RSA" => RsaKey::generate(2048)
@@ -96,6 +105,11 @@ impl AcmeAccount {
         if let Some(key) = self.cached_key() {
             return Ok(key);
         }
+        let _keying = self.keying.lock().await;
+        // Another task may have read or generated it while this one waited.
+        if let Some(key) = self.cached_key() {
+            return Ok(key);
+        }
         let disk = self.disk()?;
         if !disk.exists(&self.key_path).await? {
             if !self.auto_register {
@@ -104,7 +118,7 @@ impl AcmeAccount {
                 )
                 .into());
             }
-            return self.generate().await;
+            return self.generate_now().await;
         }
         let pem = disk.get(&self.key_path).await?;
         let key = read(&pem)?;
@@ -187,23 +201,32 @@ impl AcmeAccount {
         Ok(Some(kid))
     }
 
-    /// Records `kid` as the account URL of `directory`.
+    /// Records `kid` as the account URL `directory` handed back for `key`, the key that signed
+    /// the `newAccount` request: the record is bound to that key's thumbprint, never to whatever
+    /// key is cached by the time the answer arrives.
     ///
     /// # Errors
     ///
-    /// A storage failure, or the key failing to load.
-    pub async fn set_kid(&self, directory: &str, kid: &str) -> Result<(), CertificatesError> {
+    /// A storage failure.
+    pub async fn set_kid(&self, directory: &str, kid: &str, key: &AccountKey) -> Result<(), CertificatesError> {
+        let thumbprint = key.jwk().thumbprint(HashAlgorithm::Sha256);
         let mut record = JsonObject::new();
         record.insert("directory", Json::from(directory));
         record.insert("kid", Json::from(kid));
-        record.insert("thumbprint", Json::from(self.thumbprint().await?.as_str()));
+        record.insert("thumbprint", Json::from(thumbprint.as_str()));
         let text = Json::Object(record).to_php_json().ok_or(AcmeFailure::AccountFailed(
             "the kid record could not be encoded".to_owned(),
         ))?;
         self.disk()?.put(&self.kid_path(directory), text).await?;
-        self.remember(|loaded| {
-            loaded.kids.insert(directory.to_owned(), kid.to_owned());
-        });
+        // Remembered only while that key is still the account's.
+        let current = self
+            .cached_key()
+            .map(|cached| cached.jwk().thumbprint(HashAlgorithm::Sha256));
+        if current.as_deref() == Some(thumbprint.as_str()) {
+            self.remember(|loaded| {
+                loaded.kids.insert(directory.to_owned(), kid.to_owned());
+            });
+        }
         Ok(())
     }
 }
