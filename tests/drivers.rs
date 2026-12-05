@@ -456,6 +456,7 @@ fn dns_app() -> Application {
 #[laravel::test(app = dns_app)]
 async fn a_registered_solver_is_chosen_by_key(app: Application) -> laravel::Result<()> {
     let _ = &app;
+    let _disk = storage::fake("local")?;
     let _http = client::fake().with("*", 500);
     let error = certificates()
         .await?
