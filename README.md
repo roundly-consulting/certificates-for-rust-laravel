@@ -26,12 +26,19 @@ registry table with lifecycle events, renewal sweeps and expiry alerts.
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.2. Enable your database driver (`sqlite`, `postgres` or
-`mysql`):
+Requires Rust 1.99 and Laravel Rust 0.2.
 
 ```bash
-cargo add certificates-for-rust-laravel --features postgres
+cargo add certificates-for-rust-laravel
+cargo add alerts-for-rust-laravel
+cargo add enums-for-rust-laravel
 ```
+
+Your application's own `laravel-rust` driver feature (`database-sqlite`, `database-postgres` or
+`database-mysql`) completes the build: the crate's `sqlite` / `postgres` / `mysql` features are for
+standalone builds, tests and docs.rs only. `alerts-for-rust-laravel` is there for its provider,
+which you register; `enums-for-rust-laravel` for the `Helpers` trait behind
+`CertificateStatus::label()` and `color()`.
 
 ## Usage
 
