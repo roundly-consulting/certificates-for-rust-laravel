@@ -140,10 +140,13 @@ impl KubernetesProvider {
         if reply.status == 404 {
             return Ok(None);
         }
-        if reply.failed() {
+        let ingress = reply.json();
+        // A reply that isn't an object (an array, a string) can't take a TLS entry: refused,
+        // never indexed into (which would panic).
+        if reply.failed() || !ingress.is_object() {
             return Err(failure("fetching ingress", &reply));
         }
-        Ok(Some(reply.json()))
+        Ok(Some(ingress))
     }
 
     fn base_ingress(&self) -> Value {

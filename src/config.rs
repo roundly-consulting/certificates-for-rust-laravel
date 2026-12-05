@@ -76,16 +76,10 @@ impl FromStr for Flag {
 }
 
 impl From<&str> for Flag {
-    /// A default written in code.
-    ///
-    /// # Panics
-    ///
-    /// Panics on an invalid default: a bug in the package.
+    /// A default written in code: a boolean word as [`FromStr`] reads it; anything else is off
+    /// (never a panic).
     fn from(value: &str) -> Self {
-        match value.parse() {
-            Ok(flag) => flag,
-            Err(error) => panic!("the default `{value}` is invalid: {error}"),
-        }
+        value.parse().unwrap_or(Self(false))
     }
 }
 
@@ -401,5 +395,16 @@ impl CertificatesConfig {
             ));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod flag_tests {
+    use super::Flag;
+
+    #[test]
+    fn a_flag_default_that_is_no_boolean_is_off() {
+        assert!(!Flag::from("maybe").0);
+        assert!(Flag::from("yes").0);
     }
 }

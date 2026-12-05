@@ -27,6 +27,8 @@ fn an_invalid_setting_stops_the_boot() {
         ("CERTIFICATES_ALERTS_CHANNELS", " , "),
         ("CERTIFICATES_RENEW_THRESHOLD_DAYS", "0"),
         ("CERTIFICATES_FS_SELF_SIGNED", "maybe"),
+        // No solver registered under this key: refused at boot, not on the first issuance.
+        ("CERTIFICATES_ACME_SOLVER", "nope"),
     ] {
         let booted = std::panic::catch_unwind(|| {
             let app = common::configure().with_env(key, value).create();

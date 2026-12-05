@@ -102,6 +102,21 @@ impl ServiceProvider for CertificatesServiceProvider {
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         let config = app.config().section::<CertificatesConfig>().clone();
         config.validate().map_err(CertificatesError::InvalidConfiguration)?;
+        // An ACME solver key that names no registered solver is a configuration error now, not
+        // on the first issuance (`http` / `http-01` / blank is the built-in one).
+        if let Some(key) = config.acme_solver.get().map(str::trim)
+            && !matches!(key, "" | "http" | "http-01")
+            && !self.solvers.iter().any(|solver| solver.key() == key)
+        {
+            return Err(CertificatesError::InvalidConfiguration(
+                package_toolkit_for_rust_laravel::config::ConfigError::invalid(
+                    "CERTIFICATES_ACME_SOLVER",
+                    key,
+                    "the key of a challenge solver registered with CertificatesServiceProvider::solver()",
+                ),
+            )
+            .into());
+        }
         // Always registered, so a monitor scheduled by key finds it. The channels are what
         // `CERTIFICATES_ALERTS_REGISTER_CHECK` adds: without them the monitor would notify
         // wherever alerts defaults to, ignoring `CERTIFICATES_ALERTS_CHANNELS`.

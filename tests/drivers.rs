@@ -469,18 +469,6 @@ async fn a_registered_solver_is_chosen_by_key(app: Application) -> laravel::Resu
     Ok(())
 }
 
-fn unknown_solver_app() -> Application {
-    with_envs(&[("CERTIFICATES_ACME_SOLVER", "nope"), ("CERTIFICATES_DRIVER", "acme")]).create()
-}
-
-#[laravel::test(app = unknown_solver_app)]
-async fn an_unknown_solver_is_a_configuration_error(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    let error = certificates().await?.driver(None).err();
-    assert!(matches!(error, Some(CertificatesError::InvalidConfiguration(_))));
-    Ok(())
-}
-
 #[laravel::test(app = common::create)]
 async fn csrs_and_self_signed_certificates_carry_the_domains(app: Application) -> laravel::Result<()> {
     let _ = &app;

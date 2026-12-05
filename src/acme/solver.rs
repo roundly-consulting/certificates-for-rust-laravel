@@ -54,7 +54,7 @@ impl HttpChallengeSolver {
     }
 
     fn file(&self, challenge: &AcmeChallenge) -> String {
-        format!("{}/{}", self.path.trim_matches('/'), challenge.token)
+        crate::support::join_path(&self.path, &challenge.token)
     }
 }
 

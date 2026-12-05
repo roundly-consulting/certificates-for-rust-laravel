@@ -41,8 +41,9 @@ pub fn is_valid_domain(value: &str, allow_wildcard: bool) -> bool {
         .is_some_and(|tld| !tld.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
-/// The hostname rule for `#[validate]`: `#[validate(custom = ValidDomain::rule)]` style use, or
-/// called directly.
+/// The hostname rule: [`ValidDomain::new`] (wildcards allowed) or
+/// [`ValidDomain::without_wildcard`], then [`passes`](ValidDomain::passes) or
+/// [`validate`](ValidDomain::validate), called directly where a domain is accepted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ValidDomain {
     allow_wildcard: bool,
