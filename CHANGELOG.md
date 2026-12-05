@@ -31,7 +31,8 @@ All notable changes to `certificates-for-rust-laravel` are documented in this fi
 
 ### Fixed
 
-- Day counts past the timestamp range (`expiring`, prune, alerts) clamp instead of panicking.
+- Day counts past the timestamp range (`expiring`, prune, alerts) clamp to what the database
+  stores (year 1000 to 9999) instead of panicking or failing the query.
 - Concurrent first uses of an ACME account share one generated key, and a kid is never stored
   under a key that didn't register it.
 - `HasCertificates` reads, the alerts check and the renewal job use `CERTIFICATES_DB_CONNECTION`;

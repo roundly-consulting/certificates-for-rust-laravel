@@ -60,14 +60,20 @@ pub struct Certificate {
     pub domains: Option<Json<Vec<String>>>,
 }
 
-/// `days` days after `at` (24-hour days, as Carbon's `addDays` in UTC), clamped to the
-/// timestamp range: any `i64` (an operator's `--threshold=1e300`, a monitor's meta) is an answer,
-/// never a panic.
+/// The earliest instant every supported database stores (MySQL's `DATETIME` starts at year
+/// 1000; jiff's own minimum, year -9999, is out of PostgreSQL's range too).
+const EARLIEST: i64 = -30_610_224_000;
+
+/// `days` days after `at` (24-hour days, as Carbon's `addDays` in UTC), clamped to what the
+/// database stores (year 1000 to jiff's last instant in 9999): any `i64` (an operator's
+/// `--threshold=1e300`, a monitor's meta) is an answer, never a panic or a database error.
 pub(crate) fn days_after(at: Timestamp, days: i64) -> Timestamp {
-    let clamped = if days < 0 { Timestamp::MIN } else { Timestamp::MAX };
+    let earliest = Timestamp::from_second(EARLIEST).unwrap_or(Timestamp::MIN);
+    let clamped = if days < 0 { earliest } else { Timestamp::MAX };
     days.checked_mul(86_400)
         .and_then(|seconds| at.checked_add(SignedDuration::from_secs(seconds)).ok())
         .unwrap_or(clamped)
+        .max(earliest)
 }
 
 /// `days` days before `at`, clamped like [`days_after`] (`i64::MIN` days included).
