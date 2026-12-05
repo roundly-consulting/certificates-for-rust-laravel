@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use crate::CertificatesConfig;
 use crate::enums::CertificateStatus;
+use crate::keys::{self, OwnerId};
 
 /// One certificate the application tracks: its domain(s), driver, status and expiry.
 ///
@@ -38,8 +39,8 @@ pub struct Certificate {
     pub fingerprint: Option<String>,
     /// The owner's morph name.
     pub certifiable_type: Option<String>,
-    /// The owner's key.
-    pub certifiable_id: Option<i64>,
+    /// The owner's key: an integer, or a UUID / ULID with the `uuid-keys` / `ulid-keys` feature.
+    pub certifiable_id: Option<OwnerId>,
     /// When it was issued.
     pub issued_at: Option<Timestamp>,
     /// When it expires.
@@ -143,8 +144,8 @@ impl Certificate {
 
     /// The owner, when one is set.
     pub fn owner(&self) -> Option<ModelRef> {
-        match (&self.certifiable_type, self.certifiable_id) {
-            (Some(kind), Some(id)) => Some(ModelRef::new(kind.clone(), id)),
+        match (&self.certifiable_type, &self.certifiable_id) {
+            (Some(kind), Some(id)) => Some(ModelRef::new(kind.clone(), keys::to_ref(id))),
             _ => None,
         }
     }

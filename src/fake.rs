@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use alerts_for_rust_laravel::PendingMonitor;
 use package_toolkit_for_rust_laravel::async_trait;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde_json::json;
 
 use crate::contract::{CertificateTarget, CertificatesApi};
@@ -575,10 +575,7 @@ impl CertificatesApi for CertificatesFake {
         certificate.updated_at = Some(now);
         if let Some(owner) = &data.owner {
             certificate.certifiable_type = Some(owner.kind.clone());
-            certificate.certifiable_id = match &owner.id {
-                RefKey::Int(id) => Some(*id),
-                RefKey::String(id) => id.parse().ok(),
-            };
+            certificate.certifiable_id = crate::keys::parse(&owner.id);
         }
         self.store(&certificate);
         self.state().issued.push(domain);

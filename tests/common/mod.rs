@@ -4,7 +4,7 @@
 #![allow(dead_code)]
 
 use alerts_for_rust_laravel::{AlertOwner, AlertsServiceProvider};
-use certificates_for_rust_laravel::{CertificatesServiceProvider, HasCertificates};
+use certificates_for_rust_laravel::CertificatesServiceProvider;
 use laravel::foundation::ApplicationBuilder;
 use laravel::mail::Address;
 use laravel::model::{create, model};
@@ -55,7 +55,9 @@ impl AlertOwner for Team {
     }
 }
 
-impl HasCertificates for Team {}
+// The fixture team has an integer key: a `uuid-keys` / `ulid-keys` build stores other keys.
+#[cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+impl certificates_for_rust_laravel::HasCertificates for Team {}
 
 /// The application with `provider`, on SQLite in memory (or `DB_CONNECTION` / `DATABASE_URL`).
 pub fn configure_with(provider: CertificatesServiceProvider) -> ApplicationBuilder {

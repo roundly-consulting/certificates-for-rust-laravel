@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
 use laravel::model::update;
-use package_toolkit_for_rust_laravel::reference::RefKey;
 
 use crate::data;
 use crate::drivers::{CertificateProvider, Drivers};
 use crate::enums::CertificateStatus;
 use crate::error::CertificatesError;
 use crate::events::{CertificateIssued, CertificateRequested};
+use crate::keys::{self, OwnerId};
 use crate::models::{Certificate, days_after, normalize};
 use crate::support::domain::ValidDomain;
 use crate::support::{lock, name, status_cache};
@@ -153,16 +153,14 @@ async fn provision(provider: Arc<dyn CertificateProvider>, request: Request) -> 
 }
 
 /// The owner's columns: its morph name and integer key.
-fn owner_columns(data: &data::IssueCertificate) -> Result<(Option<String>, Option<i64>), CertificatesError> {
+fn owner_columns(data: &data::IssueCertificate) -> Result<(Option<String>, Option<OwnerId>), CertificatesError> {
     let Some(owner) = &data.owner else {
         return Ok((None, None));
     };
-    let id = match &owner.id {
-        RefKey::Int(id) => *id,
-        RefKey::String(id) => id.parse().map_err(|_| CertificatesError::InvalidOwner {
-            owner: format!("{}:{id}", owner.kind),
-        })?,
-    };
+    // Only a canonical spelling: `"5"` names row 5, `"05"`, `"+5"` and `" 5"` name none.
+    let id = keys::parse(&owner.id).ok_or_else(|| CertificatesError::InvalidOwner {
+        owner: format!("{}:{}", owner.kind, owner.id),
+    })?;
     Ok((Some(owner.kind.clone()), Some(id)))
 }
 
@@ -209,7 +207,7 @@ async fn upsert(request: &Request) -> Result<Certificate, CertificatesError> {
             serial: None::<String>,
             fingerprint: None::<String>,
             certifiable_type: None::<String>,
-            certifiable_id: None::<i64>,
+            certifiable_id: None::<OwnerId>,
         })
         .await?;
     }

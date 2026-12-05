@@ -13,7 +13,13 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("issuer").nullable();
             table.string("serial").nullable();
             table.string("fingerprint").nullable();
+            // `CERTIFICATES_KEY_TYPE`: the crate's `uuid-keys` / `ulid-keys` feature picks the column.
+            #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
             table.nullable_morphs("certifiable");
+            #[cfg(feature = "uuid-keys")]
+            table.nullable_uuid_morphs("certifiable");
+            #[cfg(feature = "ulid-keys")]
+            table.nullable_ulid_morphs("certifiable");
             table.timestamp("issued_at").nullable();
             table.timestamp("expires_at").nullable().index();
             table.timestamp("last_renewed_at").nullable();

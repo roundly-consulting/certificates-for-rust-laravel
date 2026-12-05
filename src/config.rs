@@ -7,7 +7,7 @@ use std::str::FromStr;
 
 use laravel::config::Section;
 use package_toolkit_for_rust_laravel::config::{ConfigError, Ranged, Secret, ensure_one_of};
-use package_toolkit_for_rust_laravel::reference::ModelRef;
+use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
 
 use crate::support::tls::TlsVerification;
 
@@ -336,8 +336,8 @@ impl CertificatesConfig {
     pub fn alerts_notifiable(&self) -> Option<ModelRef> {
         let value = self.alerts_notifiable.get()?;
         let (kind, id) = value.trim().rsplit_once(':')?;
-        let id = id.trim().parse::<i64>().ok()?;
-        (!kind.trim().is_empty()).then(|| ModelRef::new(kind.trim(), id))
+        let id = crate::keys::parse(&RefKey::String(id.trim().to_owned()))?;
+        (!kind.trim().is_empty()).then(|| ModelRef::new(kind.trim(), crate::keys::to_ref(&id)))
     }
 
     /// The alert channels.
@@ -360,11 +360,14 @@ impl CertificatesConfig {
     pub fn validate(&self) -> Result<(), ConfigError> {
         let key_type = self.key_type.or("bigint");
         ensure_one_of("CERTIFICATES_KEY_TYPE", key_type, &KEY_TYPES)?;
-        if key_type != "bigint" {
+        if key_type != crate::keys::owner_key_type() {
             return Err(ConfigError::invalid(
                 "CERTIFICATES_KEY_TYPE",
                 key_type,
-                "\"bigint\": uuid and ulid certifiable keys are not supported by the Rust twin yet",
+                format!(
+                    "\"{}\", the type this build stores (enable the `uuid-keys` or `ulid-keys` feature for another)",
+                    crate::keys::owner_key_type()
+                ),
             ));
         }
         let table = self.table.or("certificates");

@@ -31,27 +31,30 @@ Requires Rust 1.99 and Laravel Rust 0.2.
 ```bash
 cargo add certificates-for-rust-laravel
 cargo add alerts-for-rust-laravel
-cargo add enums-for-rust-laravel
 ```
 
-Your application's own `laravel-rust` driver feature (`database-sqlite`, `database-postgres` or
-`database-mysql`) completes the build: the crate's `sqlite` / `postgres` / `mysql` features are for
-standalone builds, tests and docs.rs only. `alerts-for-rust-laravel` is there for its provider,
-which you register; `enums-for-rust-laravel` for the `Helpers` trait behind
-`CertificateStatus::label()` and `color()`.
+The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
+docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql` or
+`database-sqlite`) completes the build. `alerts-for-rust-laravel` is there for its provider, which
+you register. `Helpers` (behind `CertificateStatus::label()` and `color()`), `ModelRef`, `RefKey`
+and `async_trait` are re-exported at the crate root, so the enums crate and the toolkit are no
+install lines.
 
 ## Usage
 
-Register the provider next to alerts, then request a certificate (one SAN certificate for both
-hosts) and attach it to its owner. On the default `kubernetes` driver cert-manager issues it in
-the background:
+Register the provider next to alerts (`Team` is an alerts `AlertOwner`, so expiry alerts reach its
+people), then request a certificate (one SAN certificate for both hosts) and attach it to its
+owner. On the default `kubernetes` driver cert-manager issues it in the background:
 
 ```rust
 use alerts_for_rust_laravel::AlertsServiceProvider;
-use certificates_for_rust_laravel::{CertificateStatus, CertificatesServiceProvider, HasCertificates, certificates};
+use certificates_for_rust_laravel::{CertificatesServiceProvider, HasCertificates, certificates};
+use laravel::Application;
 
-providers.add(AlertsServiceProvider::new().owner::<Team>());
-providers.add(CertificatesServiceProvider::new());
+Application::configure().with_providers(|providers| {
+    providers.add(AlertsServiceProvider::new().owner::<Team>());
+    providers.add(CertificatesServiceProvider::new());
+});
 
 impl HasCertificates for Team {}
 

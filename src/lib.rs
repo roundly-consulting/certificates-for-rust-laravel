@@ -35,6 +35,7 @@ pub mod events;
 mod fake;
 mod handle;
 mod jobs;
+mod keys;
 mod listeners;
 mod manager;
 mod models;
@@ -50,11 +51,18 @@ pub use error::{AcmeFailure, CertificatesError};
 pub use fake::CertificatesFake;
 pub use handle::CertificateHandle;
 pub use jobs::RenewCertificateJob;
+pub use keys::{OwnerId, owner_key_type};
 pub use manager::CertificatesManager;
 pub use models::{Certificate, CertificateFactory};
 pub use provider::CertificatesServiceProvider;
 pub use support::tls::TlsVerification;
 pub use traits::HasCertificates;
+
+// Hosts read `CertificateStatus::label()` (`Helpers`), name owners (`ModelRef`) and implement
+// drivers (`async_trait`) without adding the enums crate or the toolkit themselves.
+pub use enums_for_rust_laravel::Helpers;
+pub use package_toolkit_for_rust_laravel::async_trait;
+pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
 
 /// The translation namespace: `certificates::messages.statuses.issued`.
 pub const NAMESPACE: &str = "certificates";
@@ -66,9 +74,10 @@ pub const TABLE: &str = "certificates";
 ///
 /// # Errors
 ///
-/// When the provider isn't registered.
+/// [`NoApplication`](package_toolkit_for_rust_laravel::app::NoApplication) outside a running
+/// application (never a panic), or the container's error when the provider isn't registered.
 pub async fn certificates() -> laravel::Result<Inject<dyn CertificatesApi>> {
-    laravel::resolve::<dyn CertificatesApi>().await
+    package_toolkit_for_rust_laravel::app::resolve::<dyn CertificatesApi>().await
 }
 
 /// The current moment (the framework's clock, so tests can freeze it).

@@ -8,6 +8,12 @@ All notable changes to `certificates-for-rust-laravel` are documented in this fi
 
 ### Added
 
+- Owners keyed by UUID or ULID (`CERTIFICATES_KEY_TYPE=uuid|ulid`, the PHP twin's `key_type`):
+  the `uuid-keys` / `ulid-keys` features store `certifiable_id` as that type (`OwnerId`,
+  `owner_key_type()`), as coupons does.
+- `Helpers`, `ModelRef`, `RefKey` and `async_trait` are re-exported at the crate root, so the app
+  adds neither the enums crate nor the toolkit.
+- CI runs the doctests (`cargo test --doc`), which `llvm-cov` skips.
 - The Rust twin of `certificates-for-laravel`: the `certificates` registry (same schema), the
   `CertificatesApi` contract with `CertificatesManager`, the `certificates()` helper, domain
   handles and `CertificatesFake`.
@@ -25,6 +31,14 @@ All notable changes to `certificates-for-rust-laravel` are documented in this fi
 
 ### Changed
 
+- `certificates()` resolves through the toolkit's `app::resolve`, and every `CertificatesManager`
+  method that reads config or the registry returns an error outside a running application,
+  never a panic.
+- A model's read connection comes from the toolkit's `database::read_connection` /
+  `query_on_read_connection` instead of the framework's hidden connection marker.
+- An owner key or `CERTIFICATES_ALERTS_NOTIFIABLE` id given as a string counts only in its
+  canonical spelling: `"5"` is 5, while `"05"`, `"+5"` and `" 5"` are refused (`InvalidOwner`, or
+  a boot error for the setting).
 - An unknown `CERTIFICATES_ACME_SOLVER` stops the boot instead of failing the first issuance.
 - `AcmeAccount::set_kid` takes the key that signed the registration.
 - Prune trashes rows one by one, firing `Updated<Certificate>` per row as PHP's deletes do.

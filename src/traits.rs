@@ -7,6 +7,7 @@ use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::data::IssueCertificate;
 use crate::error::CertificatesError;
+use crate::keys::OwnerId;
 use crate::models::Certificate;
 
 /// Certificates owned by a host model (`certifiable_type` = its morph name).
@@ -17,7 +18,7 @@ use crate::models::Certificate;
 /// let certificate = team.request_certificate("team.example.com", None).await?;
 /// ```
 #[async_trait]
-pub trait HasCertificates: Model<Key = i64> {
+pub trait HasCertificates: Model<Key = OwnerId> {
     /// The model as a certificate owner.
     fn certificate_owner(&self) -> ModelRef {
         ModelRef::new(Self::META.morph, *Self::META.key.get(self))
@@ -70,7 +71,7 @@ pub trait HasCertificates: Model<Key = i64> {
 /// `query` narrowed to the certificates `owner` owns, on the registry connection
 /// (`CERTIFICATES_DB_CONNECTION`, where the manager writes them), as PHP's model connection
 /// carries it into `morphMany`.
-fn owned<M: Model<Key = i64>>(query: Builder<Certificate>, owner: &M) -> Builder<Certificate> {
+fn owned<M: Model<Key = OwnerId>>(query: Builder<Certificate>, owner: &M) -> Builder<Certificate> {
     let query = match crate::CertificatesConfig::current().connection() {
         Some(connection) => query.connection(connection),
         None => query,

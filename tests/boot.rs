@@ -24,6 +24,8 @@ fn an_invalid_setting_stops_the_boot() {
         ("CERTIFICATES_TABLE", "tls"),
         ("CERTIFICATES_ACME_KEY_TYPE", "DSA"),
         ("CERTIFICATES_ALERTS_NOTIFIABLE", "App\\Models\\Team"),
+        ("CERTIFICATES_ALERTS_NOTIFIABLE", "team:07"),
+        ("CERTIFICATES_ALERTS_NOTIFIABLE", "team:+7"),
         ("CERTIFICATES_ALERTS_CHANNELS", " , "),
         ("CERTIFICATES_RENEW_THRESHOLD_DAYS", "0"),
         ("CERTIFICATES_FS_SELF_SIGNED", "maybe"),
@@ -100,4 +102,22 @@ fn tls_settings_parse_as_php_booleans() {
 fn the_provider_lists_its_extensions() {
     let provider = CertificatesServiceProvider::new();
     assert!(format!("{provider:?}").contains("CertificatesServiceProvider"));
+}
+
+#[tokio::test]
+async fn outside_an_application_the_api_is_an_error_not_a_panic() {
+    use certificates_for_rust_laravel::{CertificatesApi, CertificatesManager, drivers::Drivers};
+
+    assert!(certificates_for_rust_laravel::certificates().await.is_err());
+    let manager = CertificatesManager::new(Drivers::default());
+    let found = manager.find("example.com", None).await.map(|_| ());
+    let expiring = manager.expiring(None, None).await.map(|_| ());
+    let driver = manager.driver(None).map(|_| ());
+    for outcome in [found, expiring, driver] {
+        let error = outcome.expect_err("no application");
+        assert!(
+            error.to_string().contains("running Laravel Rust application"),
+            "{error}"
+        );
+    }
 }

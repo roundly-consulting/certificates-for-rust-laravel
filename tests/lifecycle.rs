@@ -154,11 +154,16 @@ async fn invalid_input_is_refused(app: Application) -> laravel::Result<()> {
         api.issue(IssueCertificate::new("example.com").using("nope")).await,
         Err(CertificatesError::UnknownProvider { .. })
     ));
-    let owner = ModelRef::new("team", "abc");
-    assert!(matches!(
-        api.issue(IssueCertificate::new("example.com").owner(owner)).await,
-        Err(CertificatesError::InvalidOwner { .. })
-    ));
+    for odd in ["abc", "05", "+5", " 5"] {
+        let owner = ModelRef::new("team", odd);
+        assert!(
+            matches!(
+                api.issue(IssueCertificate::new("example.com").owner(owner)).await,
+                Err(CertificatesError::InvalidOwner { .. })
+            ),
+            "{odd}"
+        );
+    }
     let error = api.issue(IssueCertificate::new("bad domain")).await.err();
     assert_eq!(
         error.map(|error| error.to_string()),

@@ -109,8 +109,9 @@ pub enum CertificatesError {
         domain: String,
     },
 
-    /// The owner's key isn't an integer (the `certifiable_id` column is a `bigint`).
-    #[error("The certificate owner [{owner}] has no integer key.")]
+    /// The owner's key isn't of the type the `certifiable_id` column stores: a canonical integer,
+    /// or a UUID / ULID with the `uuid-keys` / `ulid-keys` feature.
+    #[error("The certificate owner [{owner}] has no {} key.", crate::keys::described())]
     #[status(422)]
     InvalidOwner {
         /// The owner, as `<morph>:<key>`.
