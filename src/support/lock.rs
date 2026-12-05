@@ -15,18 +15,15 @@ pub(crate) fn for_name(name: &str) -> Result<Lock, CertificatesError> {
 }
 
 /// Runs `work` while holding the lock of `name`, or fails with `in_progress` when another
-/// process holds it. The lock is released however `work` ends.
+/// process holds it. The lock is released however `work` ends, also when the caller stops
+/// waiting (a dropped future: a timeout, a client gone), through the cache's `Lock::get`.
 pub(crate) async fn holding<T, F>(name: &str, domain: &str, work: F) -> Result<T, CertificatesError>
 where
     F: Future<Output = Result<T, CertificatesError>>,
 {
     let lock = for_name(name)?;
-    if !lock.acquire().await? {
-        return Err(CertificatesError::in_progress(domain));
+    match lock.get(move || async move { Ok(work.await) }).await? {
+        Some(outcome) => outcome,
+        None => Err(CertificatesError::in_progress(domain)),
     }
-    let outcome = work.await;
-    let released = lock.release().await;
-    let value = outcome?;
-    released?;
-    Ok(value)
 }

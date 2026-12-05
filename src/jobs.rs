@@ -46,7 +46,10 @@ impl RenewCertificateJob {
     }
 
     async fn run(self) -> Result<(), CertificatesError> {
-        let connection = self.database_connection.clone();
+        let connection = self
+            .database_connection
+            .clone()
+            .or_else(|| CertificatesConfig::current().connection());
         Box::pin(scoped(connection.as_deref(), async move {
             let query = match self.threshold_days {
                 Some(days) => Certificate::expiring(Some(days)),
@@ -56,7 +59,7 @@ impl RenewCertificateJob {
                 return Ok(());
             };
             let drivers = crate::manager::drivers().await?;
-            RenewCertificate::new(drivers).execute(certificate).await?;
+            Box::pin(RenewCertificate::new(drivers).execute(certificate)).await?;
             Ok(())
         }))
         .await

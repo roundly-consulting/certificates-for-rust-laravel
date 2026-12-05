@@ -90,12 +90,17 @@ impl CertificateExpiryCheck {
 
     async fn run(&self, meta: Option<&Map<String, Value>>) -> Result<CheckResult, CheckError> {
         let settings = Settings::read(self, meta);
-        let connection = self.connection.clone().or_else(|| {
-            meta.and_then(|meta| meta.get("connection"))
-                .and_then(Value::as_str)
-                .filter(|connection| !connection.is_empty())
-                .map(str::to_owned)
-        });
+        let connection = self
+            .connection
+            .clone()
+            .or_else(|| {
+                meta.and_then(|meta| meta.get("connection"))
+                    .and_then(Value::as_str)
+                    .filter(|connection| !connection.is_empty())
+                    .map(str::to_owned)
+            })
+            // The registry's own connection, where the manager writes it.
+            .or_else(|| crate::CertificatesConfig::current().connection());
         let certificate_id = self
             .certificate_id
             .or_else(|| meta.and_then(|meta| meta.get("certificate_id")).and_then(numeric));

@@ -20,3 +20,26 @@ All notable changes to `certificates-for-rust-laravel` are documented in this fi
 - The `certificate_expiry` alerts check, `monitor_expiry`, lifecycle-failure alerts and the
   `HasCertificates` host-model trait.
 - English and Slovak translations, and golden fixtures shared with the PHP twin.
+- `AcmeProvider::new` and `LocalFilesystemProvider::new` take any `CertificateStore` (an `Arc` of
+  one included), as PHP takes the contract.
+
+### Changed
+
+- An unknown `CERTIFICATES_ACME_SOLVER` stops the boot instead of failing the first issuance.
+- `AcmeAccount::set_kid` takes the key that signed the registration.
+- Prune trashes rows one by one, firing `Updated<Certificate>` per row as PHP's deletes do.
+
+### Fixed
+
+- Day counts past the timestamp range (`expiring`, prune, alerts) clamp instead of panicking.
+- Concurrent first uses of an ACME account share one generated key, and a kid is never stored
+  under a key that didn't register it.
+- `HasCertificates` reads, the alerts check and the renewal job use `CERTIFICATES_DB_CONNECTION`;
+  a renewal claims the row on the connection it was read from.
+- A non-directory ACME reply is refused and not cached; a fetched nonce signs one request.
+- A blank or `/` challenge or store path writes at the disk root.
+- The renewal sweep reports a failure as the row it left (`Failed`, its `last_error`).
+- An abandoned issuance or renewal releases its provisioning lock.
+- An Ingress reply that isn't a JSON object is an error, not a panic; a non-boolean `Flag`
+  default reads as off.
+- Issuing on a configured registry connection no longer overflows a 2 MiB stack in debug builds.

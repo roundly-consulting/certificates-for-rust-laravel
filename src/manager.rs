@@ -27,6 +27,9 @@ use crate::{CertificatesConfig, TABLE};
 
 /// Runs `work` on the registry connection `connection` (the default one when `None`).
 pub(crate) async fn scoped<T>(connection: Option<&str>, work: impl Future<Output = T>) -> T {
+    // Boxed: an issuance is a large future, and nesting it in the connection scope on the
+    // caller's stack overflowed a 2 MiB thread in debug builds.
+    let work = Box::pin(work);
     match connection {
         Some(connection) => db::using_connection(connection, work).await,
         None => work.await,

@@ -64,7 +64,7 @@ impl IssueCertificate {
         };
         // Taken before the row is touched: a concurrent issuance of the same certificate must
         // neither reset the row it is about to record nor be told it succeeded.
-        lock::holding(&name, &primary, provision(provider, request)).await
+        Box::pin(lock::holding(&name, &primary, provision(provider, request))).await
     }
 }
 

@@ -67,8 +67,14 @@ pub trait HasCertificates: Model<Key = i64> {
     }
 }
 
-/// `query` narrowed to the certificates `owner` owns.
+/// `query` narrowed to the certificates `owner` owns, on the registry connection
+/// (`CERTIFICATES_DB_CONNECTION`, where the manager writes them), as PHP's model connection
+/// carries it into `morphMany`.
 fn owned<M: Model<Key = i64>>(query: Builder<Certificate>, owner: &M) -> Builder<Certificate> {
+    let query = match crate::CertificatesConfig::current().connection() {
+        Some(connection) => query.connection(connection),
+        None => query,
+    };
     query
         .filter(Certificate::certifiable_type.eq(M::META.morph))
         .filter(Certificate::certifiable_id.eq(*M::META.key.get(owner)))

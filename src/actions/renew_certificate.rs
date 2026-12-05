@@ -46,7 +46,7 @@ impl RenewCertificate {
         }
         let name = certificate.name.clone();
         let domain = certificate.domain.clone();
-        lock::holding(&name, &domain, self.renew(certificate)).await
+        Box::pin(lock::holding(&name, &domain, self.renew(certificate))).await
     }
 
     async fn renew(&self, mut certificate: Certificate) -> Result<Certificate, CertificatesError> {
@@ -128,7 +128,8 @@ impl RenewCertificate {
 /// its timestamp, and a second process holding the same stale model then matches nothing.
 async fn claim(certificate: &mut Certificate) -> Result<(), CertificatesError> {
     let now = crate::now();
-    let mut query = Certificate::query()
+    // On the connection the row was read from, where every later write of this renewal goes.
+    let mut query = on_read_connection(certificate)
         .filter(Certificate::id.eq(certificate.id))
         .filter(Certificate::status.eq(certificate.status));
     if certificate.is_stale_renewal() {
@@ -148,4 +149,17 @@ async fn claim(certificate: &mut Certificate) -> Result<(), CertificatesError> {
     certificate.status = CertificateStatus::Renewing;
     certificate.updated_at = Some(now);
     Ok(())
+}
+
+/// A registry query on the connection `certificate` was read from, where `update!` on it writes.
+/// Laravel Rust keeps that name on the model's (doc-hidden) connection marker; there is no other
+/// accessor for it.
+fn on_read_connection(certificate: &Certificate) -> laravel::db::Builder<Certificate> {
+    use laravel::model::Model as _;
+
+    let query = Certificate::query();
+    match certificate.__connection().name() {
+        Some(name) => query.connection(name),
+        None => query,
+    }
 }

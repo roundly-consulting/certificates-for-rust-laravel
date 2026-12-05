@@ -43,15 +43,18 @@ impl RenewDueCertificates {
             .await?;
         let mut report = RenewalReport::default();
         for certificate in due {
-            match self
-                .attempt(certificate.clone(), threshold_days, queue, connection)
-                .await
-            {
+            match Box::pin(self.attempt(certificate.clone(), threshold_days, queue, connection)).await {
                 Ok(Outcome::Renewed(renewed)) => report.renewed.push(*renewed),
                 Ok(Outcome::Queued) => report.queued.push(certificate),
                 Err(error) => {
                     laravel::report(error.clone());
-                    report.failed.push(RenewalFailure { certificate, error });
+                    // The row as the failure left it (`Failed`, its `last_error`), as PHP reports
+                    // the model `markFailed` updated; the row read before when it can't be re-read.
+                    let failed = certificate.fresh().await.ok().flatten().unwrap_or(certificate);
+                    report.failed.push(RenewalFailure {
+                        certificate: failed,
+                        error,
+                    });
                 }
             }
         }
@@ -75,7 +78,9 @@ impl RenewDueCertificates {
             RenewCertificateJob::queue(certificate.id, connection.map(str::to_owned), Some(threshold_days)).await?;
             return Ok(Outcome::Queued);
         }
-        Ok(Outcome::Renewed(Box::new(self.renew.execute(certificate).await?)))
+        Ok(Outcome::Renewed(Box::new(
+            Box::pin(self.renew.execute(certificate)).await?,
+        )))
     }
 }
 
