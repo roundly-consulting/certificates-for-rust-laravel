@@ -48,11 +48,12 @@ jobs:
         working-directory: ${{ github.event.repository.name }}
         run: cargo clippy --workspace --all-targets --features "$FEATURES" -- -D warnings
 
+      # The other test files use the integer-keyed fixture team.
       - name: Key-type builds
         working-directory: ${{ github.event.repository.name }}
         run: |
-          cargo clippy --all-targets --features "$FEATURES,uuid-keys" -- -D warnings
-          cargo clippy --all-targets --features "$FEATURES,ulid-keys" -- -D warnings
+          cargo clippy --lib --test string_keys --features "$FEATURES,uuid-keys" -- -D warnings
+          cargo clippy --lib --test string_keys --features "$FEATURES,ulid-keys" -- -D warnings
 
       - name: Docs
         working-directory: ${{ github.event.repository.name }}
