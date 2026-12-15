@@ -291,16 +291,21 @@ async fn the_kubernetes_wire_matches_the_php_twin(app: Application) -> laravel::
         assert_eq!(json!(report.issuer), issuer, "{label}");
     }
 
-    let _http = client::fake().with(
-        "*",
+    // Only what the managed Ingress secures is listed: `other-tls` is another app's.
+    let _http = client::fake().with("*", |request: &Request| {
+        if request.url().contains("/ingresses/") {
+            let secrets = ["one", "two", "three", "four"].map(|name| json!({"secretName": name}));
+            return client::response().json(json!({"metadata": {"name": "app-ingress"}, "spec": {"tls": secrets}}));
+        }
         client::response().json(json!({"items": [
             {"metadata": {"name": "one"}, "spec": {"dnsNames": ["a.com", "b.com"], "commonName": "cn.com"}},
             {"metadata": {"name": "two"}, "spec": {"commonName": "cn.com"}},
             {"metadata": {"name": "three"}, "spec": []},
             {"spec": {"dnsNames": ["x.com"]}},
             {"metadata": {"name": "four"}, "spec": {"dnsNames": []}},
-        ]})),
-    );
+            {"metadata": {"name": "other-tls"}, "spec": {"dnsNames": ["api.other.com"]}},
+        ]}))
+    });
     let listed: Vec<Value> = kubernetes()
         .get()
         .await?

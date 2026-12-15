@@ -149,6 +149,21 @@ impl KubernetesProvider {
         Ok(Some(ingress))
     }
 
+    /// The `secretName`s of the managed Ingress's TLS entries (none when it doesn't exist yet).
+    async fn managed_secrets(&self) -> Result<Vec<String>, CertificatesError> {
+        let Some(ingress) = self.fetch_ingress().await? else {
+            return Ok(Vec::new());
+        };
+        Ok(ingress["spec"]["tls"]
+            .as_array()
+            .map_or_else(Default::default, |entries| {
+                entries
+                    .iter()
+                    .filter_map(|entry| entry["secretName"].as_str().map(str::to_owned))
+                    .collect()
+            }))
+    }
+
     fn base_ingress(&self) -> Value {
         let issuer_annotation = if self.settings.issuer_kind == "ClusterIssuer" {
             "cert-manager.io/cluster-issuer"
@@ -312,15 +327,26 @@ pub(crate) fn remote_from(item: &Value) -> Option<RemoteCertificate> {
 
 #[async_trait]
 impl CertificateProvider for KubernetesProvider {
+    /// The cert-manager `Certificate`s the managed Ingress secures. ingress-shim names each after
+    /// its TLS entry's `secretName`; any other `Certificate` in the namespace belongs to someone
+    /// else and is never listed (renewing it would route its hosts through this Ingress).
     async fn get(&self) -> Result<Vec<RemoteCertificate>, CertificatesError> {
+        let managed = self.managed_secrets().await?;
+        if managed.is_empty() {
+            return Ok(Vec::new());
+        }
         let reply = self.get_json(&self.certificates_path()).await?;
         if reply.failed() {
             return Err(failure("listing certificates", &reply));
         }
         let body = reply.json();
-        Ok(body["items"]
-            .as_array()
-            .map_or_else(Default::default, |items| items.iter().filter_map(remote_from).collect()))
+        Ok(body["items"].as_array().map_or_else(Default::default, |items| {
+            items
+                .iter()
+                .filter_map(remote_from)
+                .filter(|remote| managed.contains(&remote.name))
+                .collect()
+        }))
     }
 
     async fn exists(&self, name: &str, _domain: &str) -> Result<bool, CertificatesError> {

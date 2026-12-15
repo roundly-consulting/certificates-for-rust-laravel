@@ -600,6 +600,12 @@ async fn kubernetes_issuance_waits_for_cert_manager(app: Application) -> laravel
                 {"metadata": {"name": "generated-tls-a-example-com"}, "spec": {"dnsNames": ["a.example.com"]}},
             ]}));
         }
+        // The Ingress exists once the issuance created it.
+        if request.url().ends_with("/ingresses/app-ingress") && flag.load(Ordering::SeqCst) == 1 {
+            return client::response().json(json!({"metadata": {"name": "app-ingress"}, "spec": {
+                "tls": [{"hosts": ["a.example.com"], "secretName": "generated-tls-a-example-com"}],
+            }}));
+        }
         if request.method().as_str() == "GET" {
             return client::response().status(404).json(json!({"code": 404}));
         }
@@ -616,5 +622,65 @@ async fn kubernetes_issuance_waits_for_cert_manager(app: Application) -> laravel
         row.and_then(|row| row.expires_at).map(|at| at.to_string()),
         Some("2030-01-01T00:00:00Z".to_owned())
     );
+    Ok(())
+}
+
+/// A cluster whose namespace also holds another app's cert-manager `Certificate`: only the one
+/// the managed Ingress secures is ours. Every Ingress write is recorded.
+fn shared_namespace(writes: Arc<Mutex<Vec<String>>>) -> impl Fn(&Request) -> FakeResponse + Send + Sync + 'static {
+    let soon = (laravel::time::Timestamp::now() + laravel::time::SignedDuration::from_hours(120)).to_string();
+    move |request: &Request| {
+        let url = request.url();
+        if request.method().as_str() != "GET" {
+            writes
+                .lock()
+                .map(|mut writes| writes.push(String::from_utf8_lossy(request.body()).into_owned()))
+                .ok();
+            return client::response().json(json!({}));
+        }
+        if url.ends_with("/ingresses/app-ingress") {
+            return client::response().json(json!({
+                "metadata": {"name": "app-ingress", "resourceVersion": "1"},
+                "spec": {
+                    "tls": [{"hosts": ["a.example.com"], "secretName": "generated-tls-a-example-com"}],
+                    "rules": [{"host": "a.example.com"}],
+                },
+            }));
+        }
+        if url.ends_with("/certificates") {
+            return client::response().json(json!({"items": [
+                {"metadata": {"name": "generated-tls-a-example-com"}, "spec": {"dnsNames": ["a.example.com"]}},
+                {"metadata": {"name": "other-tls"}, "spec": {"dnsNames": ["api.other.com"]}},
+            ]}));
+        }
+        client::response().json(json!({"status": {
+            "notAfter": soon,
+            "conditions": [{"type": "Ready", "status": "True"}],
+        }}))
+    }
+}
+
+#[laravel::test(app = kubernetes_app)]
+async fn kubernetes_manages_only_what_its_ingress_secures(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let writes = Arc::new(Mutex::new(Vec::new()));
+    let http = client::fake().with("*", shared_namespace(Arc::clone(&writes)));
+    let api = certificates().await?;
+    let names: Vec<String> = api.get().await?.into_iter().map(|remote| remote.name).collect();
+    assert_eq!(names, ["generated-tls-a-example-com"]);
+    assert_eq!(api.sync(None).await?, 1);
+    assert!(api.find("api.other.com", None).await?.is_none());
+    api.renew_due(None, false).await?;
+    let writes = writes.lock().map_or_else(|_| Vec::new(), |writes| writes.clone());
+    assert!(
+        writes
+            .iter()
+            .all(|body| !body.contains("api.other.com") && !body.contains("other-tls")),
+        "{writes:?}"
+    );
+    drop(http);
+    // Without the Ingress nothing is managed yet: nothing is listed.
+    let _http = client::fake().with("*", client::response().status(404).json(json!({"code": 404})));
+    assert_eq!(api.get().await?.len(), 0);
     Ok(())
 }

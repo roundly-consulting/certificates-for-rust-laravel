@@ -65,3 +65,6 @@ All notable changes to `certificates-for-rust-laravel` are documented in this fi
 - `RenewCertificateJob`'s timeout follows `CERTIFICATES_LOCK_SECONDS`, as PHP's does, instead of a
   fixed 10 minutes: the worker no longer stops a renewal that still holds the lock, nor lets one
   outlive it.
+- The Kubernetes driver's `get()` (and so `certificates:sync`) lists only the cert-manager
+  certificates its managed Ingress secures: another app's certificate in the namespace is no longer
+  imported, and renewing it can't route that app's hosts through this Ingress.
