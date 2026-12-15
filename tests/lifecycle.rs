@@ -349,6 +349,35 @@ async fn queued_renewals_dispatch_the_job(app: Application) -> laravel::Result<(
     Ok(())
 }
 
+fn long_lock() -> Application {
+    common::configure()
+        .with_envs([("CERTIFICATES_LOCK_SECONDS", "1200".to_owned())])
+        .create()
+}
+
+#[allow(clippy::unused_async)] // The test harness wants an async fn.
+#[laravel::test(app = long_lock)]
+async fn the_job_runs_as_long_as_the_lock_lives(app: Application) -> laravel::Result<()> {
+    use laravel::queue::Job;
+    let _ = &app;
+    let timeout = certificates_for_rust_laravel::RenewCertificateJob::options().timeout;
+    assert_eq!(
+        timeout.map(std::time::Duration::from),
+        Some(std::time::Duration::from_mins(20))
+    );
+    Ok(())
+}
+
+#[test]
+fn outside_an_application_the_job_timeout_is_the_default_lock() {
+    use laravel::queue::Job;
+    let timeout = certificates_for_rust_laravel::RenewCertificateJob::options().timeout;
+    assert_eq!(
+        timeout.map(std::time::Duration::from),
+        Some(std::time::Duration::from_mins(10))
+    );
+}
+
 #[laravel::test(app = common::create)]
 async fn the_job_renews_on_the_sync_queue(app: Application) -> laravel::Result<()> {
     let api = certificates().await?;

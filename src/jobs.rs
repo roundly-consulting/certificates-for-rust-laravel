@@ -1,6 +1,8 @@
 //! The queued renewal.
 
 use laravel::queue::{Queueable, job};
+use laravel::time::{Span, ToSpan};
+use package_toolkit_for_rust_laravel::app;
 
 use crate::CertificatesConfig;
 use crate::actions::RenewCertificate;
@@ -66,9 +68,23 @@ impl RenewCertificateJob {
     }
 }
 
-// The provisioning lock's default lifetime (`CERTIFICATES_LOCK_SECONDS`): an ACME renewal polls
-// for minutes.
-#[job(name = "certificates.renew", timeout = 10.minutes())]
+/// How long one attempt may run: the provisioning lock's lifetime (`CERTIFICATES_LOCK_SECONDS`), as
+/// PHP's `$timeout = ProvisioningLock::seconds()`. The worker reads it per attempt; outside an
+/// application it is the default lock (600 s).
+fn lock_timeout() -> Span {
+    let seconds = if app::is_running() {
+        CertificatesConfig::current().lock_seconds()
+    } else {
+        DEFAULT_LOCK_SECONDS
+    };
+    seconds.seconds()
+}
+
+/// The default `CERTIFICATES_LOCK_SECONDS`.
+const DEFAULT_LOCK_SECONDS: i64 = 600;
+
+// An ACME renewal polls for minutes: the attempt lives as long as the lock it holds.
+#[job(name = "certificates.renew", timeout = lock_timeout())]
 impl RenewCertificateJob {
     async fn handle(self) -> laravel::Result<()> {
         Box::pin(self.run()).await.map_err(framework)

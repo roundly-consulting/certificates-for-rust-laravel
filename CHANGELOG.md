@@ -62,3 +62,6 @@ All notable changes to `certificates-for-rust-laravel` are documented in this fi
   verifies against the system roots, as in PHP; only an unset variable takes the default.
 - `CertificatesFake::issue` refuses an owner key the registry can't store (`InvalidOwner`), as the
   real API does, before recording anything.
+- `RenewCertificateJob`'s timeout follows `CERTIFICATES_LOCK_SECONDS`, as PHP's does, instead of a
+  fixed 10 minutes: the worker no longer stops a renewal that still holds the lock, nor lets one
+  outlive it.
