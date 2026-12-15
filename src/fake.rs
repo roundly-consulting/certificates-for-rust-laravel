@@ -543,6 +543,16 @@ impl CertificatesApi for CertificatesFake {
         let Some(domain) = domains.first().cloned() else {
             return Err(CertificatesError::invalid_domain(""));
         };
+        // As for real: an owner key the registry can't store is refused before anything is recorded.
+        let owner = match &data.owner {
+            Some(owner) => Some((
+                owner.kind.clone(),
+                crate::keys::parse(&owner.id).ok_or_else(|| CertificatesError::InvalidOwner {
+                    owner: format!("{}:{}", owner.kind, owner.id),
+                })?,
+            )),
+            None => None,
+        };
         let name = name::for_domain(&domain);
         // As for real: no explicit driver means the configured default one.
         let driver = data
@@ -573,9 +583,9 @@ impl CertificatesApi for CertificatesFake {
         certificate.expires_at = Some(days_after(now, data.valid_for_days.unwrap_or(90)));
         certificate.created_at = Some(now);
         certificate.updated_at = Some(now);
-        if let Some(owner) = &data.owner {
-            certificate.certifiable_type = Some(owner.kind.clone());
-            certificate.certifiable_id = crate::keys::parse(&owner.id);
+        if let Some((kind, id)) = owner {
+            certificate.certifiable_type = Some(kind);
+            certificate.certifiable_id = Some(id);
         }
         self.store(&certificate);
         self.state().issued.push(domain);

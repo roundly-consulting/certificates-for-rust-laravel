@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use certificates_for_rust_laravel::data::IssueCertificate;
 use certificates_for_rust_laravel::{
-    CertificateStatus, CertificatesApi, CertificatesError, CertificatesFake, HasCertificates, certificates,
+    CertificateStatus, CertificatesApi, CertificatesError, CertificatesFake, HasCertificates, ModelRef, RefKey,
+    certificates,
 };
 use laravel::testing::prelude::*;
 
@@ -137,5 +138,22 @@ async fn a_seeded_fake_acts_on_its_rows(app: Application) -> laravel::Result<()>
     api.revoke("seeded.example.com".into(), None).await?;
     fake.assert_revoked("seeded.example.com", None);
     fake.assert_nothing_issued();
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn the_fake_refuses_an_owner_the_real_api_refuses(app: Application) -> laravel::Result<()> {
+    let fake = Arc::new(CertificatesFake::default());
+    app.swap_as(Arc::clone(&fake) as Arc<dyn CertificatesApi>);
+    let mut data = IssueCertificate::new("owned.example.com");
+    data.owner = Some(ModelRef::new("team", RefKey::String("05".into())));
+    let refused = certificates().await?.issue(data).await;
+    assert!(
+        matches!(&refused, Err(CertificatesError::InvalidOwner { owner }) if owner == "team:05"),
+        "{refused:?}"
+    );
+    fake.assert_nothing_issued();
+    assert!(fails(|| fake.assert_requested("owned.example.com")));
+    assert!(fake.certificates().is_empty());
     Ok(())
 }
