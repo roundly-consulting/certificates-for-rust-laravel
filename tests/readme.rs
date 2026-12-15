@@ -47,6 +47,13 @@ async fn the_readme_example_runs(app: Application) -> laravel::Result<()> {
                 "conditions": [{"type": "Ready", "status": if ready { "True" } else { "False" }}],
             }}));
         }
+        // The Ingress exists once the issuance created it.
+        if request.url().contains("/ingresses/") && issued.load(Ordering::SeqCst) {
+            return client::response().json(json!({"spec": {"tls": [{
+                "hosts": ["shop.example.com", "www.shop.example.com"],
+                "secretName": "generated-tls-shop-example-com",
+            }]}}));
+        }
         if request.method().as_str() == "GET" {
             return client::response().status(404).json(json!({"code": 404}));
         }
