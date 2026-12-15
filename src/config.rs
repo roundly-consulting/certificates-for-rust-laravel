@@ -5,7 +5,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use laravel::config::Section;
+use laravel::config::{Env, Section};
 use package_toolkit_for_rust_laravel::config::{ConfigError, Ranged, Secret, ensure_one_of};
 use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
 
@@ -89,6 +89,28 @@ impl fmt::Display for Flag {
     }
 }
 
+/// Whether `key` is set in `env` but blank (`""`, `null`, `empty`, …). Laravel Rust's `Env` reads
+/// such a value as unset and has no presence check, so this looks the name up in the key list its
+/// `Debug` prints (names only, never values).
+fn env_is_blank(env: &Env, key: &str) -> bool {
+    env.get::<String>(key).is_none() && format!("{env:?}").contains(&format!("{key:?}"))
+}
+
+/// `CERTIFICATES_NAME_PREFIX`: set but blank is the empty prefix (PHP's `env()` returns `''`).
+fn name_prefix_from_env(env: &Env) -> Option<String> {
+    const KEY: &str = "CERTIFICATES_NAME_PREFIX";
+    env.get::<String>(KEY)
+        .or_else(|| env_is_blank(env, KEY).then(String::new))
+}
+
+/// `CERTIFICATES_K8S_CA_PATH`: set but blank verifies against the system roots (PHP's
+/// `TlsVerification::from('')`).
+fn k8s_ca_path_from_env(env: &Env) -> Option<TlsVerification> {
+    const KEY: &str = "CERTIFICATES_K8S_CA_PATH";
+    env.get::<TlsVerification>(KEY)
+        .or_else(|| env_is_blank(env, KEY).then_some(TlsVerification::System))
+}
+
 // One field per PHP config key: the twin's settings, one to one.
 #[allow(clippy::struct_excessive_bools)]
 /// The package's settings, read from the environment.
@@ -123,8 +145,8 @@ pub struct CertificatesConfig {
     pub renew_queue: Text,
 
     /// The certificate name prefix (`CERTIFICATES_NAME_PREFIX`). Unlike every other setting, a
-    /// blank value is kept: names are then the bare host.
-    #[env("CERTIFICATES_NAME_PREFIX", default = "generated-tls-")]
+    /// blank value is kept: names are then the bare host. Only an unset variable takes the default.
+    #[env(with = name_prefix_from_env, default = "generated-tls-")]
     pub name_prefix: String,
 
     /// The provisioning lock's name prefix (`CERTIFICATES_LOCK_NAME`).
@@ -188,9 +210,10 @@ pub struct CertificatesConfig {
     )]
     pub k8s_token_path: Text,
 
-    /// The API server's CA bundle, or a boolean (`CERTIFICATES_K8S_CA_PATH`).
+    /// The API server's CA bundle, or a boolean (`CERTIFICATES_K8S_CA_PATH`). Blank verifies
+    /// against the system roots; only an unset variable takes the service account's bundle.
     #[env(
-        "CERTIFICATES_K8S_CA_PATH",
+        with = k8s_ca_path_from_env,
         default = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
     )]
     pub k8s_ca_path: TlsVerification,

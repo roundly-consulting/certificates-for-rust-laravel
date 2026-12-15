@@ -58,3 +58,5 @@ All notable changes to `certificates-for-rust-laravel` are documented in this fi
 - An Ingress reply that isn't a JSON object is an error, not a panic; a non-boolean `Flag`
   default reads as off.
 - Issuing on a configured registry connection no longer overflows a 2 MiB stack in debug builds.
+- A blank `CERTIFICATES_NAME_PREFIX` gives bare host names and a blank `CERTIFICATES_K8S_CA_PATH`
+  verifies against the system roots, as in PHP; only an unset variable takes the default.
