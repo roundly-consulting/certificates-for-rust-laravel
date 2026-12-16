@@ -1,7 +1,7 @@
 <!-- roundly-hero:start -->
 <p align="center">
   <a href="https://roundly-consulting.com/open-source/docs/certificates-for-rust-laravel?utm_source=github&utm_medium=readme&utm_campaign=open-source&utm_content=certificates-for-rust-laravel">
-    <img src="art/hero.png" alt="Certificates for Rust Laravel — Roundly open source" width="100%">
+    <img src="https://raw.githubusercontent.com/roundly-consulting/certificates-for-rust-laravel/main/art/hero.png" alt="Certificates for Rust Laravel — Roundly open source" width="100%">
   </a>
 </p>
 <!-- roundly-hero:end -->

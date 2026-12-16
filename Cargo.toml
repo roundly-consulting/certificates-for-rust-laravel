@@ -29,12 +29,12 @@ ulid-keys = []
 features = ["sqlite"]
 
 [dependencies]
-alerts-for-rust-laravel = { version = "0.1", path = "../alerts-for-rust-laravel" }
-crypto-for-rust-laravel = { version = "0.1", path = "../crypto-for-rust-laravel" }
-enums-for-rust-laravel = { version = "0.1", path = "../enums-for-rust-laravel" }
+alerts-for-rust-laravel = { version = "0.1" }
+crypto-for-rust-laravel = { version = "0.1" }
+enums-for-rust-laravel = { version = "0.1" }
 futures-util = "0.3"
 laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
-package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel", features = ["database"] }
+package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
 # Named exception (owner, plan D9): X.509 and CSR creation. The ring backend only; PEM comes from crypto.
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
 serde = { version = "1", features = ["derive"] }
@@ -44,9 +44,9 @@ tokio = { version = "1", features = ["fs", "rt", "time"] }
 time = { version = "0.3", default-features = false }
 
 [dev-dependencies]
-crypto-for-rust-laravel = { version = "0.1", path = "../crypto-for-rust-laravel", features = ["testing"] }
+crypto-for-rust-laravel = { version = "0.1", features = ["testing"] }
 laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
-testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel", features = ["schema"] }
+testing-for-rust-laravel = { version = "0.1", features = ["schema"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 # RSA-2048 key generation is slow unoptimised; tests generate leaf keys.
