@@ -8,7 +8,7 @@ fn runtime_dependencies_follow_the_policy() {
         DIR,
         // Plan D9-D10: async-trait (the toolkit's re-export), rcgen for X.509/CSR creation and
         // rsa (crypto's key generation).
-        &["async-trait", "rcgen", "rsa"],
+        &["async-trait", "rcgen", "rsa", "p384", "p521"],
     );
 }
 
