@@ -10,9 +10,10 @@ compile_error!("enable one of the `ulid-keys` and `uuid-keys` features, not both
 /// ULID / UUID with the `ulid-keys` / `uuid-keys` feature (`CERTIFICATES_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type OwnerId = i64;
-/// The key of a certificate's owner (the `ulid-keys` feature).
+/// The key of a certificate's owner (the `ulid-keys` feature), bound and stored lower case as
+/// PHP's `HasUlids` writes it; either case reads.
 #[cfg(feature = "ulid-keys")]
-pub type OwnerId = laravel::str::Ulid;
+pub type OwnerId = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 /// The key of a certificate's owner (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type OwnerId = laravel::str::Uuid;
@@ -92,7 +93,7 @@ mod tests {
         let key = if owner_key_type() == "uuid" {
             "0193b6a2-6f1e-7c3a-9d2b-4c5e6f708192"
         } else {
-            "01HZY3M5Q8V2N4K6R9T0W1X2Y3"
+            "01hzy3m5q8v2n4k6r9t0w1x2y3"
         };
         let id = parse(&RefKey::String(key.into())).unwrap_or_else(|| panic!("{key}"));
         assert_eq!(to_ref(&id), RefKey::String(key.to_owned()));

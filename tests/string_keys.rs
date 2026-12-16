@@ -24,7 +24,7 @@ fn key() -> String {
     if owner_key_type() == "uuid" {
         "0193b6a2-6f1e-7c3a-9d2b-4c5e6f708192".to_owned()
     } else {
-        "01HZY3M5Q8V2N4K6R9T0W1X2Y3".to_owned()
+        "01hzy3m5q8v2n4k6r9t0w1x2y3".to_owned()
     }
 }
 
@@ -68,4 +68,30 @@ fn another_key_type_stops_the_boot() {
         });
         assert!(!matches!(booted, Ok(Ok(Ok(())))), "{value} booted");
     }
+}
+
+/// Q28: a ULID owner key is bound and stored lower case, as PHP's `HasUlids` writes it, so rows the
+/// PHP twin wrote match on PostgreSQL and SQLite. Either spelling names the same owner.
+#[cfg(feature = "ulid-keys")]
+#[laravel::test(app = keyed)]
+async fn ulid_owner_keys_are_stored_lower_case(_app: Application) -> laravel::Result<()> {
+    let upper = ModelRef::new("team", key().to_uppercase());
+    let lower = ModelRef::new("team", key().to_lowercase());
+    let issued = certificates()
+        .await?
+        .issue(IssueCertificate::new("example.com").owner(upper))
+        .await?;
+    assert_eq!(issued.owner(), Some(lower.clone()));
+
+    let stored: Vec<String> = laravel::db::table("certificates")
+        .select(["certifiable_id"])
+        .pluck("certifiable_id")
+        .await?;
+    assert_eq!(stored, vec![key().to_lowercase()]);
+    let found = Certificate::query()
+        .filter(Certificate::certifiable_id.eq(issued.certifiable_id.unwrap_or_else(|| panic!("owner"))))
+        .count()
+        .await?;
+    assert_eq!(found, 1);
+    Ok(())
 }
