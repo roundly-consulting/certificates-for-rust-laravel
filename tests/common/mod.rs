@@ -3,7 +3,7 @@
 
 #![allow(dead_code)]
 
-use alerts_for_rust_laravel::{AlertOwner, AlertsServiceProvider};
+use alerts_for_rust_laravel::{AlertOwner, AlertsServiceProvider, SoftDeletable};
 use certificates_for_rust_laravel::CertificatesServiceProvider;
 use laravel::foundation::ApplicationBuilder;
 use laravel::mail::Address;
@@ -41,6 +41,8 @@ impl ReceivesMail for User {
         self.email.as_deref().map(Address::new)
     }
 }
+
+impl SoftDeletable for Team {}
 
 #[async_trait]
 impl AlertOwner for Team {

@@ -42,6 +42,7 @@ All notable changes to `certificates-for-rust-laravel` are documented in this fi
 - An unknown `CERTIFICATES_ACME_SOLVER` stops the boot instead of failing the first issuance.
 - `AcmeAccount::set_kid` takes the key that signed the registration.
 - Prune trashes rows one by one, firing `Updated<Certificate>` per row as PHP's deletes do.
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
 
 ### Fixed
 
