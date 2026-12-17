@@ -11,9 +11,9 @@ compile_error!("enable one of the `ulid-keys` and `uuid-keys` features, not both
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type OwnerId = i64;
 /// The key of a certificate's owner (the `ulid-keys` feature), bound and stored lower case as
-/// PHP's `HasUlids` writes it; either case reads.
+/// PHP's `HasUlids` writes it; all lower or all upper case reads, mixed case doesn't.
 #[cfg(feature = "ulid-keys")]
-pub type OwnerId = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type OwnerId = laravel::str::Ulid;
 /// The key of a certificate's owner (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type OwnerId = laravel::str::Uuid;
@@ -43,17 +43,22 @@ pub(crate) const fn described() -> &'static str {
 }
 
 /// `key` as this build's owner key, when it fits. An integer key given as a string counts only in
-/// its canonical spelling (`"5"`; never `"05"`, `"+5"` or `" 5"`), so one owner never answers to
-/// many spellings.
+/// its canonical spelling (`"5"`; never `"05"`, `"+5"` or `" 5"`), and a ULID only all lower or all
+/// upper case, so one owner never answers to many spellings.
 #[must_use]
 pub(crate) fn parse(key: &RefKey) -> Option<OwnerId> {
     #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
     {
         key.as_int()
     }
-    #[cfg(any(feature = "ulid-keys", feature = "uuid-keys"))]
+    #[cfg(feature = "uuid-keys")]
     {
         key.to_string().parse().ok()
+    }
+    // All lower or all upper case: `Ulid`'s own `FromStr` reads mixed case too.
+    #[cfg(feature = "ulid-keys")]
+    {
+        package_toolkit_for_rust_laravel::ulid::parse_one_case(&key.to_string())
     }
 }
 
@@ -99,5 +104,15 @@ mod tests {
         assert_eq!(to_ref(&id), RefKey::String(key.to_owned()));
         assert_eq!(parse(&RefKey::Int(7)), None);
         assert_eq!(parse(&RefKey::String("abc".into())), None);
+    }
+
+    #[cfg(feature = "ulid-keys")]
+    #[test]
+    fn ulid_keys_read_one_case_only() {
+        let lower = "01hzy3m5q8v2n4k6r9t0w1x2y3";
+        let id = parse(&RefKey::String(lower.into()));
+        assert!(id.is_some());
+        assert_eq!(parse(&RefKey::String(lower.to_ascii_uppercase())), id);
+        assert_eq!(parse(&RefKey::String("01hZY3M5Q8V2N4K6R9T0W1X2Y3".into())), None);
     }
 }

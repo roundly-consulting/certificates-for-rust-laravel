@@ -4,6 +4,17 @@ All notable changes to `certificates-for-rust-laravel` are documented in this fi
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Builds on Laravel Rust 0.4 (`laravel-rust = "0.4"`) and the 0.2 roundly crates.
+- `rcgen` signs CSRs and self-signed certificates on its `aws_lc_rs` backend (`ring` left Laravel Rust's
+  tree in 0.4).
+- **Breaking:** with `ulid-keys`, `OwnerId` is the framework's `laravel::str::Ulid` (lower case, as PHP's
+  `HasUlids` stores it) instead of the toolkit's removed `LowerUlid`. Owner keys read all lower or all
+  upper case; mixed case is refused.
+
 ## 0.1.0 - 2026-12-16
 
 ### Added
