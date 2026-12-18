@@ -13,7 +13,7 @@ use crate::actions::{
     ExpireCertificate, IssueCertificate, PruneCertificates, RenewCertificate, RenewDueCertificates, RevokeCertificate,
     SyncCertificates,
 };
-use crate::alerts::{CertificateExpiryCheck, resolve_notifiable};
+use crate::alerts::{CertificateExpiryCheck, live_notifiable};
 use crate::contract::{CertificateTarget, CertificatesApi};
 use crate::data::{self, CertificateStatusReport, RemoteCertificate, RenewalReport};
 use crate::drivers::{CertificateProvider, Drivers};
@@ -277,7 +277,7 @@ impl CertificatesApi for CertificatesManager {
         notifiable: Option<ModelRef>,
     ) -> Result<PendingMonitor, CertificatesError> {
         running()?;
-        let Some(target) = resolve_notifiable(certificate, notifiable) else {
+        let Some(target) = live_notifiable(certificate, notifiable).await? else {
             return Err(CertificatesError::NoAlertNotifiable {
                 domain: certificate.domain.clone(),
             });

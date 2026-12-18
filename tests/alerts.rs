@@ -120,3 +120,32 @@ async fn the_registered_check_carries_the_channels(app: Application) -> laravel:
     assert_eq!(result.map(|result| result.status).ok(), Some(Status::Warning));
     Ok(())
 }
+
+/// A trashed or deleted owner is no notifiable, as PHP's `certifiable` relation is null under the
+/// owner's `SoftDeletes` scope: monitoring refuses it and a lifecycle failure alerts no one.
+#[laravel::test(app = alerting_app)]
+async fn a_trashed_or_deleted_owner_is_no_notifiable(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let api = certificates().await?;
+    let trashed = common::team().await?;
+    let deleted = common::team().await?;
+    let first = api
+        .issue(IssueCertificate::new("trashed.example.com").owner(common::owner(&trashed)))
+        .await?;
+    let second = api
+        .issue(IssueCertificate::new("deleted.example.com").owner(common::owner(&deleted)))
+        .await?;
+    common::trash(&trashed).await?;
+    common::force_delete(&deleted).await?;
+    for certificate in [&first, &second] {
+        assert!(matches!(
+            api.monitor_expiry(certificate, None).await,
+            Err(CertificatesError::NoAlertNotifiable { .. })
+        ));
+    }
+    api.revoke("trashed.example.com".into(), None).await?;
+    api.expire("deleted.example.com".into()).await?;
+    assert_eq!(HealthCheckRun::query().count().await?, 0);
+    assert_eq!(Alert::query().count().await?, 0);
+    Ok(())
+}

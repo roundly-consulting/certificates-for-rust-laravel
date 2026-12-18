@@ -1,7 +1,7 @@
 //! Certificate expiry as an alerts health check (the PHP twin's `CertificateExpiryCheck` and
 //! `ExpiryNotifiableResolver`).
 
-use alerts_for_rust_laravel::{Check, CheckContext, CheckError, CheckResult, ScheduleHealthCheck};
+use alerts_for_rust_laravel::{Check, CheckContext, CheckError, CheckResult, Owners, ScheduleHealthCheck};
 use laravel::time::Timestamp;
 use package_toolkit_for_rust_laravel::async_trait;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
@@ -10,6 +10,7 @@ use serde_json::{Map, Value, json};
 
 use crate::CertificatesConfig;
 use crate::enums::CertificateStatus;
+use crate::error::CertificatesError;
 use crate::manager::scoped;
 use crate::models::{Certificate, days_after};
 
@@ -316,9 +317,33 @@ impl Check for CertificateExpiryCheck {
 
 /// The alerts notifiable of `certificate`: the explicit one, else
 /// `CERTIFICATES_ALERTS_NOTIFIABLE`, else the certificate's owner.
+///
+/// It reads no row, so the owner it returns may be trashed or deleted. The package's own alerting
+/// (`certificates:check --alert`, the lifecycle listener, `monitor_expiry`) skips such an owner.
 #[must_use]
 pub fn resolve_notifiable(certificate: &Certificate, explicit: Option<ModelRef>) -> Option<ModelRef> {
     explicit
         .or_else(|| CertificatesConfig::current().alerts_notifiable())
         .or_else(|| certificate.owner())
+}
+
+/// [`resolve_notifiable`], minus a certificate owner that is gone. PHP reads the owner through
+/// `$certificate->certifiable`, a `morphTo` under the owner's `SoftDeletes` scope, so a trashed or
+/// deleted owner is no notifiable there. An owner type alerts doesn't know is passed on, and the
+/// alerts run reports it.
+pub(crate) async fn live_notifiable(
+    certificate: &Certificate,
+    explicit: Option<ModelRef>,
+) -> Result<Option<ModelRef>, CertificatesError> {
+    if let Some(chosen) = explicit.or_else(|| CertificatesConfig::current().alerts_notifiable()) {
+        return Ok(Some(chosen));
+    }
+    let Some(owner) = certificate.owner() else {
+        return Ok(None);
+    };
+    let owners = package_toolkit_for_rust_laravel::app::resolve::<Owners>().await?;
+    if owners.types().contains(&owner.kind) && !owners.exists(&owner).await? {
+        return Ok(None);
+    }
+    Ok(Some(owner))
 }

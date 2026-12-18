@@ -4,6 +4,15 @@ All notable changes to `certificates-for-rust-laravel` are documented in this fi
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- A certificate whose owner is trashed or deleted no longer fails `certificates:check --alert`
+  with `InvalidOwner`: the run warns "No alert notifiable resolved for …" and moves on, as the PHP
+  twin does. The lifecycle listener skips such an owner, and `monitor_expiry` refuses it with
+  `NoAlertNotifiable`. Needs `alerts-for-rust-laravel` 0.2.1 (`Owners::exists`).
+
 ## 0.2.0 - 2026-12-17
 
 ### Changed

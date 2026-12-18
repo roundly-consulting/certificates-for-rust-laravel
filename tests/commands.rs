@@ -169,3 +169,31 @@ async fn check_dispatches_expiring_and_alerts(app: Application) -> laravel::Resu
     assert_eq!(row.map(|row| row.status), Some(CertificateStatus::Issued));
     Ok(())
 }
+
+/// PHP reads the owner through `$certificate->certifiable`, a `morphTo` under the owner's
+/// `SoftDeletes` scope: a trashed or deleted owner is null, so the run warns and moves on.
+#[laravel::test(app = common::create)]
+async fn check_skips_a_trashed_or_deleted_owner(app: Application) -> laravel::Result<()> {
+    let api = certificates().await?;
+    let trashed = common::team().await?;
+    let deleted = common::team().await?;
+    let live = common::team().await?;
+    for (domain, team) in [
+        ("trashed.example.com", &trashed),
+        ("deleted.example.com", &deleted),
+        ("live.example.com", &live),
+    ] {
+        api.issue(IssueCertificate::new(domain).owner(common::owner(team)))
+            .await?;
+    }
+    common::trash(&trashed).await?;
+    common::force_delete(&deleted).await?;
+    app.command("certificates:check --threshold=100 --alert")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("No alert notifiable resolved for trashed.example.com")
+        .assert_error_output_contains("No alert notifiable resolved for deleted.example.com")
+        .assert_error_output_contains("Recorded a health alert for live.example.com via alerts.");
+    assert_eq!(HealthCheckRun::query().count().await?, 1);
+    Ok(())
+}

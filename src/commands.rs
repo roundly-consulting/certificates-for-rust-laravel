@@ -11,7 +11,7 @@ use package_toolkit_for_rust_laravel::translation;
 
 use crate::CertificatesConfig;
 use crate::actions::connection_of;
-use crate::alerts::{CertificateExpiryCheck, resolve_notifiable};
+use crate::alerts::{CertificateExpiryCheck, live_notifiable};
 use crate::contract::CertificatesApi;
 use crate::data::IssueCertificate;
 use crate::enums::CertificateStatus;
@@ -335,7 +335,7 @@ pub async fn check(
 }
 
 async fn raise_alert(certificate: &Certificate, console: &mut Console) -> laravel::Result<()> {
-    let Some(notifiable) = resolve_notifiable(certificate, None) else {
+    let Some(notifiable) = live_notifiable(certificate, None).await.map_err(framework)? else {
         console.warn(line("no_alert_notifiable", &[("domain", &certificate.domain)]));
         return Ok(());
     };

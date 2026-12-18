@@ -42,7 +42,10 @@ impl ReceivesMail for User {
     }
 }
 
-impl SoftDeletable for Team {}
+/// Soft-deleted, as a PHP model with `SoftDeletes`; the model doesn't map the column.
+impl SoftDeletable for Team {
+    const DELETED_AT: Option<&'static str> = Some("deleted_at");
+}
 
 #[async_trait]
 impl AlertOwner for Team {
@@ -98,6 +101,24 @@ pub fn contract_now() -> Timestamp {
 
 pub async fn team() -> laravel::Result<Team> {
     create!(Team { name: "Ops" }).await
+}
+
+/// Trashes `team` as PHP's `SoftDeletes` does: `deleted_at` set, the row kept.
+pub async fn trash(team: &Team) -> laravel::Result<()> {
+    laravel::db::default_connection()?
+        .query(laravel::db::AssertSqlSafe(format!(
+            "update teams set deleted_at = CURRENT_TIMESTAMP where id = {}",
+            team.id
+        )))
+        .statement()
+        .await?;
+    Ok(())
+}
+
+/// Deletes `team`'s row for good.
+pub async fn force_delete(team: &Team) -> laravel::Result<()> {
+    Team::query().filter(Team::id.eq(team.id)).delete().await?;
+    Ok(())
 }
 
 pub fn owner(team: &Team) -> ModelRef {

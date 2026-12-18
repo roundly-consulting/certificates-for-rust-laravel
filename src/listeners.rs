@@ -7,7 +7,7 @@ use laravel::event::{Event, listener};
 
 use crate::CertificatesConfig;
 use crate::actions::connection_of;
-use crate::alerts::{CertificateExpiryCheck, resolve_notifiable};
+use crate::alerts::{CertificateExpiryCheck, live_notifiable};
 use crate::error::{CertificatesError, framework};
 use crate::events::{CertificateExpired, CertificateFailed, CertificateRevoked};
 use crate::models::Certificate;
@@ -18,7 +18,7 @@ async fn alert(certificate: &Certificate) -> Result<(), CertificatesError> {
     if !CertificatesConfig::current().alerts.0 {
         return Ok(());
     }
-    let Some(notifiable) = resolve_notifiable(certificate, None) else {
+    let Some(notifiable) = live_notifiable(certificate, None).await? else {
         return Ok(());
     };
     // The row's own connection: a tenant certificate is checked in the tenant registry.
