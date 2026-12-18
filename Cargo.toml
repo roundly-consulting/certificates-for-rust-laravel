@@ -35,7 +35,7 @@ enums-for-rust-laravel = { version = "0.2" }
 futures-util = "0.3"
 laravel-rust = { version = "0.4", default-features = false, features = ["database"] }
 package-toolkit-for-rust-laravel = { version = "0.2", features = ["database"] }
-# Named exception (owner, plan D9): X.509 and CSR creation. The aws-lc-rs backend only (laravel-rust's TLS backend since 0.4); PEM comes from crypto.
+# Named runtime exception: X.509 and CSR generation. The aws-lc-rs backend only (laravel-rust's TLS backend since 0.4); PEM comes from crypto.
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

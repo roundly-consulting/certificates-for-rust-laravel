@@ -1,5 +1,5 @@
-//! Leaf keys, CSRs and self-signed certificates (the PHP twin's `Csr`), on rcgen (plan D9) over a
-//! crypto RSA-2048 key (plan D10).
+//! Leaf keys, CSRs and self-signed certificates (the PHP twin's `Csr`), on rcgen over a crypto
+//! RSA-2048 key.
 
 use crypto_for_rust_laravel::codec::base64;
 use crypto_for_rust_laravel::signature::keys::RsaKey;
