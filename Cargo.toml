@@ -33,7 +33,7 @@ alerts-for-rust-laravel = { version = "0.2.1" }
 crypto-for-rust-laravel = { version = "0.2" }
 enums-for-rust-laravel = { version = "0.2" }
 futures-util = "0.3"
-laravel-rust = { version = "0.4", default-features = false, features = ["database"] }
+laravel-rust = { version = "0.6", default-features = false, features = ["database"] }
 package-toolkit-for-rust-laravel = { version = "0.2", features = ["database"] }
 # Named runtime exception: X.509 and CSR generation. The aws-lc-rs backend only (laravel-rust's TLS backend since 0.4); PEM comes from crypto.
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs"] }
@@ -45,7 +45,7 @@ time = { version = "0.3", default-features = false }
 
 [dev-dependencies]
 crypto-for-rust-laravel = { version = "0.2", features = ["testing"] }
-laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite"] }
+laravel-rust = { version = "0.6", default-features = false, features = ["database-sqlite"] }
 testing-for-rust-laravel = { version = "0.2", features = ["schema"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
